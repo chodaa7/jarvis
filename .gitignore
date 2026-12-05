@@ -1,0 +1,11 @@
+# Spisak DOZVOLJENIH fajlova: sve ostalo (token, .env, logovi, venv, piper, beleške) git ne vidi.
+# Novi fajl koji treba pratiti: dodaj red "!ime_fajla".
+/*
+!/.gitignore
+!/assistant.py
+!/Modelfile
+!/Modelfile.ai3
+!/start_jarvis.sh
+!/CLAUDE.md
+!/tests/
+/tests/__pycache__/
