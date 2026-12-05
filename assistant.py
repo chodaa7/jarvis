@@ -118,6 +118,7 @@ KNOWN_MUSIC = [
 # --- Ponašanje ---
 DEFAULT_BROWSER = "firefox"
 WAKE_WORD_REQUIRED = False  # True = reaguje samo na "Jarvis, ..." (+ FOLLOWUP_SEC posle komande)
+LLM_NEEDS_WAKE = True       # rečenice koje parser ne razume idu AI-u samo uz "Jarvis" (ili FOLLOWUP_SEC posle komande)
 WAKE_WHEN_MEDIA = True      # dok nešto svira (Spotify, YouTube...) traži "Jarvis, ..." da video ne izdaje komande
 WAKE_WORDS = ("jarvis", "jarves", "jervis", "jarvus", "jarviss")
 FOLLOWUP_SEC = 10
@@ -4698,6 +4699,7 @@ def main():
             print(f"Ti: {user_text}")
 
             woke = has_wake_word(user_text) or "wake up" in user_text.lower()
+            addressed = woke or time.time() <= followup_until
             if sleeping:
                 if not woke:
                     continue
@@ -4724,6 +4726,10 @@ def main():
                     note_result(text, True, False)
                 continue
 
+            if spoken_reply is None and LLM_NEEDS_WAKE and not addressed:
+                # parser ne razume, a niko nije rekao "Jarvis": to je razgovor u sobi / video, ne pitanje za AI
+                print(f" [ignorisano - nije komanda, za AI reci 'Jarvis ...']: {user_text}", flush=True)
+                continue
             if spoken_reply is None:
                 print("Razmišljam...", flush=True)
                 # ako LLM kasni, kratko "One moment" da se zna da je čuo (brzi odgovori ne dobijaju ništa)
