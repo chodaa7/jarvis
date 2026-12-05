@@ -118,6 +118,7 @@ KNOWN_MUSIC = [
 # --- Ponašanje ---
 DEFAULT_BROWSER = "firefox"
 WAKE_WORD_REQUIRED = False  # True = reaguje samo na "Jarvis, ..." (+ FOLLOWUP_SEC posle komande)
+WAKE_WHEN_MEDIA = True      # dok nešto svira (Spotify, YouTube...) traži "Jarvis, ..." da video ne izdaje komande
 WAKE_WORDS = ("jarvis", "jarves", "jervis", "jarvus", "jarviss")
 FOLLOWUP_SEC = 10
 ALLOW_LLM_BASH = True       # BASH: komande iz LLM-a (opasne su blokirane)
@@ -4262,7 +4263,15 @@ def process_reply(raw_reply: str, user_text: str = "", allow_bash: bool = True) 
 # =====================================================================
 # WAKE WORD
 # =====================================================================
-_WAKE_RE = "|".join(WAKE_WORDS)
+# Whisper "Jarvis" piše na mnogo načina (zarves, zharves, darvish, jervis, javis...): pravilo po zvuku,
+# ne spisak. Početak dž/ž/z/j/d/g + "arv/erv" + is/es/us(h). Ne hvata service, harvest, travis, jars.
+_WAKE_RE = "|".join(WAKE_WORDS) + r"|(?:j|dj|dz|zh|z|d|g)[ae]rv[aeiouy]s{1,2}h?|jav[aeiouy]s{1,2}h?"
+
+
+def media_playing() -> bool:
+    """Da li išta svira (Spotify, YouTube u browseru... sve što se javlja preko MPRIS-a)."""
+    r = run(["playerctl", "--all-players", "status"], timeout=2)
+    return bool(r and "Playing" in r.stdout)
 
 
 def has_wake_word(text: str) -> bool:
@@ -4688,8 +4697,13 @@ def main():
                 if not woke:
                     continue
                 sleeping = False
-            if WAKE_WORD_REQUIRED and not woke and time.time() > followup_until:
-                continue
+            if not woke and time.time() > followup_until:
+                if WAKE_WORD_REQUIRED:
+                    continue
+                # dok svira muzika/video, mikrofon čuje i njih -> tada samo "Jarvis, ..." (zvučnik ne izdaje komande)
+                if WAKE_WHEN_MEDIA and media_playing():
+                    print(f" [ignorisano - nešto svira, reci 'Jarvis ...']: {user_text}", flush=True)
+                    continue
 
             text = strip_wake_word(user_text)
             if not re.sub(r"\W", "", text):
