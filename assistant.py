@@ -1684,7 +1684,7 @@ def folder_path(name: str) -> Optional[str]:
         return m[0][1] if m else None
     if n in ("home", "home folder"):
         return os.path.expanduser("~")
-    if n == "jarvis":
+    if re.fullmatch(_WAKE_RE, n):  # Whisper: "jarves folder", "jervis folder"
         return BASE_DIR
     if n not in _FOLDERS:
         return None
