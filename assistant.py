@@ -2631,7 +2631,7 @@ def plan_extra(s: str, n: str, ctx: Optional[str]) -> Optional["Action"]:
         return Action(r)
 
     # --- Vreme napolju ---
-    m = re.search(r"\bweather\b(?:\s+(?:in|for)\s+([a-z ]+?))?(?:\s+today|\s+now)?$", s)
+    m = re.search(r"\bweather\b(?:\s+like)?(?:\s+(?:in|for)\s+([a-z ]+?))?(?:\s+(?:like|outside|today|now|right now))*$", s)
     if m or re.search(r"\bhow (?:cold|hot|warm) is it\b|\bis it (?:cold|raining)\b", s):
         city = m.group(1) if m else None
         return Action("", lambda city=city: weather(city))
@@ -3152,6 +3152,9 @@ def plan_open_site(name: str, ctx: Optional[str]) -> Optional["Action"]:
 def plan_search(text: str, ctx: Optional[str], force_google: bool = False) -> Optional["Action"]:
     rest, browser, mode = parse_browser_suffix(text)
     browser = _browser_from_ctx(browser, ctx)
+    web = re.match(r"(?:the\s+)?(?:web|internet|net)\s+(?:for\s+)?|online\s+(?:for\s+)?", rest)
+    if web:  # "search the web for X" = Google, i posle "open youtube"
+        rest, force_google = rest[web.end():], True
     m = re.fullmatch(rf"(.+?)\s+(?:on|in|at)\s+({_SITE_RE})", rest)
     m2 = re.fullmatch(rf"({_SITE_RE})\s+(?:for\s+)?(.+)", rest)
     if m:
@@ -3262,10 +3265,12 @@ def plan_command(s: str, ctx: Optional[str] = None) -> Optional[Action]:
     yt = plan_youtube_nth(n, ctx)
     if yt is not None:
         return yt
-    m = re.match(r"^play\s+(.+?)\s+(?:on|in|and|at|from|with)\s+youtube$", s)
-    if m:
-        q = m.group(1).strip()
-        return Action(f"Playing {q} on YouTube", lambda q=q: play_youtube_video(q), DEFAULT_BROWSER)
+    rest, yt_browser, _ = parse_browser_suffix(s)
+    m = (re.match(r"^play\s+(.+?)\s+(?:on|in|and|at|from|with)\s+youtube$", rest)
+         or (_plan_ctx.get("site") == "youtube" and re.match(r"^(?:play|put on|watch)\s+(?:a\s+)?(.+)$", rest)))
+    if m:  # drugi oblik: "open youtube and play lofi" -> "play lofi" posle "open youtube"
+        q, b = m.group(1).strip(), _browser_from_ctx(yt_browser, ctx)
+        return Action(f"Playing {q} on YouTube", lambda q=q, b=b: play_youtube_video(q, b), b or DEFAULT_BROWSER)
 
     # --- E-school Moodle ---
     if re.search(r"\b(?:e\s?-?\s?)?(?:school|school)\b|\bmoodle\b|\b(?:concert|contour|conch)\b.*\bfirefox\b", s) or re.fullmatch(
