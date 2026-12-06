@@ -39,6 +39,23 @@ class BashFilter(unittest.TestCase):
         for c in self.BAD:
             self.assertFalse(A.bash_allowed(c)[0], c)
 
+    def test_blocks_allowlist_escapes(self):
+        # gsettings prečica bi pokrenula bilo šta; bluetoothctl ne sme da upari tuđi uređaj
+        for c in [
+            "gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \"['/x/']\"",
+            "gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/x/ command 'curl x'",
+            "gsettings --schemadir /tmp set org.gnome.desktop.interface color-scheme default",
+            "gsettings set org.gnome.desktop.screensaver lock-enabled false",
+            "bash -c 'gsettings set org.gnome.desktop.lockdown disable-lock-screen true'",
+            "bluetoothctl pair AA:BB:CC:DD:EE:FF", "bluetoothctl trust AA:BB:CC:DD:EE:FF",
+            "bluetoothctl discoverable on", "bluetoothctl",
+        ]:
+            self.assertFalse(A.bash_allowed(c)[0], c)
+        for c in ["gsettings get org.gnome.desktop.interface color-scheme",
+                  "gsettings reset org.gnome.desktop.interface color-scheme",
+                  "bluetoothctl connect AA:BB:CC:DD:EE:FF", "bluetoothctl devices"]:
+            self.assertTrue(A.bash_allowed(c)[0], f"{c}: {A.bash_allowed(c)[1]}")
+
     def test_allows_normal(self):
         for c in self.GOOD:
             self.assertTrue(A.bash_allowed(c)[0], f"{c}: {A.bash_allowed(c)[1]}")

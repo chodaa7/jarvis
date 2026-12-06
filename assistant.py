@@ -2531,13 +2531,16 @@ def bluetooth(on: Optional[bool]) -> str:
 
 
 PREKIDAC_URL = "http://127.0.0.1:8780/cmd/"  # prekidac.service (Claude Code/arduino): BLE -> BT05 -> Arduino -> servo
+PREKIDAC_TOKEN_FILE = os.path.expanduser("~/.config/prekidac_token")  # pravi ga prekidac servis (chmod 600)
 
 
 def room_light(on: bool) -> str:
     """Svetlo u sobi preko prekidac servisa. Ide kroz servis (ne direktno), jer on drži jedinu BLE vezu i lock."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(PREKIDAC_URL + ("1" if on else "2"), method="POST"),
-                                    timeout=45):
+        with open(PREKIDAC_TOKEN_FILE) as f:
+            tok = f.read().strip()
+        req = urllib.request.Request(PREKIDAC_URL + ("1" if on else "2"), method="POST", headers={"X-Token": tok})
+        with urllib.request.urlopen(req, timeout=45):
             return "Light on" if on else "Light off"
     except Exception as e:
         print(f" [svetlo] greška: {getattr(e, 'read', lambda: b'')().decode(errors='ignore') or e}", flush=True)
@@ -4051,6 +4054,13 @@ BASH_ALLOWED = {
     "bluetoothctl", "rfkill", "ddcutil", "wl-copy", "htop", "btop", "top", "nvtop", "uptime", "free", "df",
     "date", "cal", "fastfetch", "neofetch", "sensors", "ping",
 }
+# Programi koji su na spisku, ali bi sa nekim argumentima zaobišli spisak:
+# gsettings custom-keybindings = prečica koja pokreće BILO ŠTA; bluetoothctl pair/trust = tuđi uređaj.
+BASH_ARG_RULES = {
+    "gsettings": re.compile(r"get\s+\S+\s+\S+|(?:set|reset)\s+org\.gnome\.(?:desktop\.(?:interface|background|"
+                            r"notifications|sound)|settings-daemon\.plugins\.color)\s+\S+(?:\s+.+)?"),
+    "bluetoothctl": re.compile(r"power\s+(?:on|off)|show|devices|info(?:\s+\S+)?|(?:dis)?connect\s+[0-9A-Fa-f:]{17}"),
+}
 _NOT_APPS = {"env", "sh", "bash", "zsh", "dash", "fish", "python", "python3", "perl", "ruby", "node", "java",
              "flatpak", "snap", "sudo", "pkexec", "xargs", "find", "mv", "cp", "dd", "busybox", "nohup", "setsid"}
 _TERMINALS = {"gnome-terminal", "ptyxis", "kgx", "x-terminal-emulator"}
@@ -4109,6 +4119,9 @@ def bash_allowed(cmd: str) -> tuple:
         prog = os.path.basename(words[0])
         if prog not in BASH_ALLOWED and prog not in _desktop_execs():
             return False, f"'{prog}' nije na spisku dozvoljenih"
+        rule = BASH_ARG_RULES.get(prog)
+        if rule and not rule.fullmatch(" ".join(words[1:])):
+            return False, f"'{prog}' sme samo bezbedne argumente"
     return True, ""
 
 

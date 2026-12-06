@@ -109,11 +109,11 @@ Ovi fajlovi su lični ili preveliki, pa ih git namerno ne vidi:
 | `venv/`, `piper/` | vidi Instalacija |
 | `CLAUDE.md` | moje beleške za Claude Code sa adresama uređaja; opšti deo je prenet u ovaj README |
 
-Svetlo u sobi traži i servis iz repoa [svetlo](https://github.com/chodaa7/svetlo) na `127.0.0.1:8780`.
+Svetlo u sobi traži i servis iz repoa [svetlo](https://github.com/chodaa7/svetlo) na `127.0.0.1:8780`. Jarvis mu šalje token iz `~/.config/prekidac_token` (pravi ga sam servis).
 
 ## Bezbednost
 
-- **Shell iz AI-a:** dozvoljeni su samo programi sa liste (`BASH_ALLOWED` i instalirane aplikacije). Odbija se `rm`, `mv`, `sudo`, `curl | sh`, `$(...)`, preusmeravanje u fajlove, `bash -c` sa nečim van liste, interpreteri (`python -c`, `perl -e`) i slično (`bash_allowed()`, `DANGEROUS_SHELL`).
+- **Shell iz AI-a:** dozvoljeni su samo programi sa liste (`BASH_ALLOWED` i instalirane aplikacije). Odbija se `rm`, `mv`, `sudo`, `curl | sh`, `$(...)`, preusmeravanje u fajlove, `bash -c` sa nečim van liste, interpreteri (`python -c`, `perl -e`) i slično (`bash_allowed()`, `DANGEROUS_SHELL`). Programi sa liste koji bi sa nekim argumentima zaobišli listu imaju i spisak dozvoljenih argumenata (`BASH_ARG_RULES`): `gsettings` sme samo izgled, pozadinu, obaveštenja, zvuk i noćno svetlo (ne prečice na tastaturi, koje mogu da pokrenu bilo šta), a `bluetoothctl` ne sme `pair`/`trust`/`discoverable`.
 - **Daljinsko upravljanje** (port 8765, web strana za telefon):
   - pušta samo Tailscale i localhost (`REMOTE_ALLOW_LAN=False`)
   - token se šalje u header-u
@@ -145,6 +145,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Bezbednost shell-a i svetla:** `gsettings` i `bluetoothctl` iz AI-a samo sa bezbednim argumentima (prečica na tastaturi preko `gsettings` je mogla da pokrene bilo koju komandu). Prekidač za svetlo traži token, pa ga ne može pokrenuti svaki uređaj u Tailscale mreži.
 - **Mikrofon pri paljenju:** ako PipeWire baš tada padne i ustane, Jarvis čeka i pokušava ponovo (do 60 s) umesto da se ugasi.
 - **Bez QR koda:** izbačeni `--qr` (PC i Android relay) i uvoz podešavanja preko `jarvis://` linka u aplikaciji. Token se upisuje ručno (Taildrop), jer QR i link mogu da procure ili da ih neko podmetne.
 - **Repo:** dodati telefon i sat (`app/`) i sistemski fajlovi (`system/`). Lične prečice (školski sajt) prešle su iz koda u lokalni `custom_commands.json`.
