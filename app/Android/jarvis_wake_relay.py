@@ -7,7 +7,7 @@ iPhone preko Tailscale-a (radi i na mobilnim podacima) javi ovom programu, a on 
 Wake-on-LAN "magic packet" PC-ju preko kućne mreže.
 
 Pokretanje (u Termux-u):   python jarvis_wake_relay.py
-QR kod za iPhone:          python jarvis_wake_relay.py --qr
+Token za iPhone:           cat ~/.jarvis_wake_token   (upiši ga ručno u aplikaciju, bez QR koda)
 """
 import hmac
 import json
@@ -166,30 +166,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True, "sent": sent})
 
 
-def print_qr():
-    token = load_token()
-    ts_ip = local_ip("100.100.100.100")  # Tailscale (MagicDNS) adresa -> vraća naš 100.x IP
-    if not ts_ip.startswith("100."):
-        print("\nTailscale nije uključen na ovom telefonu. Uključi Tailscale aplikaciju pa pokreni ponovo.\n")
-        ts_ip = input("Ili upiši Tailscale IP ovog telefona (100.x.x.x): ").strip()
-    url = "jarvis://setup?" + urllib.parse.urlencode({"relay": f"{ts_ip}:{PORT}", "relay_token": token})
-    print(f"\nRelay: {ts_ip}:{PORT}\n")
-    try:
-        import qrcode  # pip install qrcode
-        qr = qrcode.QRCode(border=1)
-        qr.add_data(url)
-        qr.make(fit=True)
-        qr.print_ascii(invert=True)
-        print("\nSkeniraj kamerom iPhone-a i otvori u Jarvis aplikaciji.\n")
-    except ImportError:
-        print("(za QR kod:  pip install qrcode)\nOtvori ovaj link na iPhone-u:\n" + url + "\n")
-
-
 def main():
     global TOKEN
-    if "--qr" in sys.argv:
-        print_qr()
-        return
     TOKEN = load_token()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True

@@ -11,9 +11,6 @@ struct JarvisApp: App {
             ContentView()
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
-                .onOpenURL { url in
-                    model.configure(from: url)   // jarvis://setup?... iz QR koda sa PC-ja
-                }
         }
     }
 }

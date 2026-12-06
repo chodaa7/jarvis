@@ -4598,39 +4598,6 @@ def _local_ip() -> str:
         return "127.0.0.1"
 
 
-def print_setup_qr():
-    """python assistant.py --qr  -> QR kod koji iPhone kamera otvori u Jarvis aplikaciji."""
-    token = _load_remote_token()
-    r = run(["ip", "route", "show", "default"])
-    m = re.search(r"\bdev\s+(\S+)", r.stdout) if r else None
-    iface = m.group(1) if m else ""
-    mac = (_read(f"/sys/class/net/{iface}/address") or "") if iface else ""
-    r = run(["ip", "-o", "-4", "addr", "show", "dev", iface]) if iface else None
-    m = re.search(r"\bbrd\s+(\S+)", r.stdout) if r else None
-    brd = m.group(1) if m else ""
-    host = socket.gethostname() + ".local"
-    ts_ip = ""
-    if shutil.which("tailscale"):  # Tailscale adresa radi i kod kuće i na mobilnim podacima
-        r = run(["tailscale", "ip", "-4"])
-        ts_ip = next((l.strip() for l in (r.stdout.splitlines() if r else []) if l.strip().startswith("100.")), "")
-    if ts_ip:
-        print(f"\n  Tailscale: {ts_ip}  -> telefon će raditi i kod kuće i na mobilnim podacima")
-        host = ts_ip
-    else:
-        print("\n  Tailscale nije uključen -> telefon radi samo na kućnom Wi-Fi-ju (vidi README, deo E)")
-    url = "jarvis://setup?" + urllib.parse.urlencode(
-        {"host": host, "port": REMOTE_PORT, "token": token, "mac": mac, "broadcast": brd})
-    print(f"\n  PC: {host}  ({_local_ip()})   mrežna kartica: {iface or '?'}   MAC: {mac or '?'}   broadcast: {brd or '?'}")
-    if iface and os.path.isdir(f"/sys/class/net/{iface}/wireless"):
-        print("  UPOZORENJE: PC je na Wi-Fi-ju. Paljenje preko mreže (Wake-on-LAN) skoro uvek radi samo preko kabla.")
-    if shutil.which("qrencode"):
-        print("\n  Skeniraj kamerom iPhone-a:\n")
-        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", url])
-    else:
-        print("\n  (sudo apt install qrencode  za QR kod)  Otvori ovaj link na iPhone-u:\n  " + url)
-    print()
-
-
 _instance_lock = None
 
 
@@ -4685,9 +4652,6 @@ def init():
 
 def main():
     global sleeping
-    if "--qr" in sys.argv:
-        print_setup_qr()
-        return
     if not single_instance():
         print("Jarvis već radi (verovatno se sam pokrenuo). Log:  tail -f ~/jarvis/jarvis.log")
         print("Restart:  pkill -f assistant.py && jarvis")

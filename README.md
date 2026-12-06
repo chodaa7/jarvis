@@ -119,6 +119,7 @@ Svetlo u sobi traži i servis iz repoa [svetlo](https://github.com/chodaa7/svetl
   - token se šalje u header-u
   - posle 10 pogrešnih tokena ta adresa je blokirana 15 minuta
   - sa telefona nema kucanja, shell-a ni učenja novih komandi
+- Token se nikad ne prikazuje kao QR kod niti prenosi linkom; upisuje se ručno.
 - `remote_token.txt` se pravi sam pri prvom pokretanju i **nikad ne ide u git** (`.gitignore` pušta samo navedene fajlove).
 
 ## Testovi
@@ -144,6 +145,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Bez QR koda:** izbačeni `--qr` (PC i Android relay) i uvoz podešavanja preko `jarvis://` linka u aplikaciji. Token se upisuje ručno (Taildrop), jer QR i link mogu da procure ili da ih neko podmetne.
 - **Repo:** dodati telefon i sat (`app/`) i sistemski fajlovi (`system/`). Lične prečice (školski sajt) prešle su iz koda u lokalni `custom_commands.json`.
 - **Svetlo u sobi:** "lights on/off" preko [svetlo](https://github.com/chodaa7/svetlo) servisa (BT05 → Arduino → servo).
 - **AI samo uz "Jarvis":** razgovor u sobi i video više ne pokreću AI.

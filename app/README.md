@@ -21,14 +21,10 @@ kabl za iPhone. Liquid Glass izgled se vidi na iOS 26 / watchOS 26. Na starijim 
 
 ## A. PC (Ubuntu), radi se jednom
 
-1. Zameni Jarvisa novom verzijom i instaliraj generator QR koda:
-   ```bash
-   cp PC/assistant.py ~/jarvis/assistant.py
-   sudo apt install -y qrencode
-   ```
+1. Jarvis treba da radi (vidi glavni README).
 2. Pokreni podešavanje. Skripta pre svake izmene pita i pravi rezervne kopije:
    ```bash
-   bash PC/setup_pc.sh
+   bash system/setup_pc.sh
    ```
    Skripta podešava:
    - Wake-on-LAN,
@@ -70,7 +66,6 @@ kabl za iPhone. Liquid Glass izgled se vidi na iOS 26 / watchOS 26. Na starijim 
    - `Privacy - Speech Recognition Usage Description`: *Your speech becomes commands for Jarvis.*
    - `Privacy - Local Network Usage Description`: *Jarvis talks to your PC on the home network.*
    - `App Transport Security Settings`, pa u njemu `Allow Arbitrary Loads` = **YES**
-   - Na dnu, **URL Types**, pa **+**, i u polje **URL Schemes** upiši: `jarvis`
 6. Target **Jarvis Watch App**, pa **Info**: `App Transport Security Settings`, pa `Allow Arbitrary Loads` = **YES**
 7. **Signing & Capabilities**: za oba targeta izaberi svoj Team.
 8. Na iPhone-u: **Settings → Privacy & Security → Developer Mode → ON** (traži restart).
@@ -78,12 +73,17 @@ kabl za iPhone. Liquid Glass izgled se vidi na iOS 26 / watchOS 26. Na starijim 
 9. Poveži iPhone kablom. Gore u Xcode-u izaberi šemu **Jarvis** i svoj iPhone, pa **▶**.
    Prvi put na iPhone-u: **Settings → General → VPN & Device Management → Trust**.
 10. Za sat izaberi šemu **Jarvis Watch App** i svoj sat, pa **▶**. Sat treba da bude otključan i blizu.
-11. Poveži aplikaciju sa PC-jem: na PC-ju pokreni
-    ```bash
-    cd ~/jarvis && source venv/bin/activate && python assistant.py --qr
-    ```
-    i skeniraj QR kod **kamerom iPhone-a**, pa izaberi *Open in Jarvis*. Adresa, token i MAC se upišu sami,
-    a sat ih dobije automatski od telefona.
+11. Poveži aplikaciju sa PC-jem ručno, u **Settings** aplikacije (QR kod namerno ne postoji, jer bi token
+    mogao da se slika ili skenira sa ekrana):
+    - **Host:** Tailscale IP PC-ja (`tailscale ip -4` na PC-ju), **Port:** `8765`
+    - **Token:** pošalji ga na iPhone preko Taildrop-a, pa ga nalepi:
+      ```bash
+      sudo tailscale file cp $HOME/jarvis/remote_token.txt <ime-iphone-a>:
+      ```
+      Posle toga obriši primljeni fajl sa iPhone-a.
+    - **MAC:** ispiše ga `bash system/setup_pc.sh` (ili `ip link` na PC-ju)
+
+    Sat podešavanja dobije automatski od telefona.
 
 > Sa besplatnim Apple ID-jem aplikacija radi **7 dana**. Posle toga je ponovo pokreneš iz Xcode-a (▶).
 > Sa plaćenim nalogom (99 $ godišnje) radi godinu dana.
@@ -99,14 +99,14 @@ kabl za iPhone. Liquid Glass izgled se vidi na iOS 26 / watchOS 26. Na starijim 
 - **Ako se PC ne upali:** iOS ponekad ne dozvoljava aplikacijama bez posebne Apple dozvole
   da šalju broadcast pakete. Rešenje:
   1. Instaliraj besplatnu aplikaciju za Wake-on-LAN sa podrškom za Prečice (npr. *Wake Me Up*
-     ili *RemoteBoot WOL*) i u njoj dodaj PC (MAC adresu ti ispiše `--qr`).
+     ili *RemoteBoot WOL*) i u njoj dodaj PC (MAC adresu ti ispiše `setup_pc.sh`).
   2. U aplikaciji **Prečice** napravi prečicu **Upali PC** sa akcijom te aplikacije.
   3. U Jarvis aplikaciji, **Settings → Backup shortcut name**, upiši `Upali PC`.
 
 ## D. Bezbednost
 
 - Komande prihvata samo neko ko ima **token**. Token je u `~/jarvis/remote_token.txt` (dozvole 600).
-  Novi token dobiješ tako što obrišeš taj fajl i restartuješ Jarvisa, pa ponovo skeniraš QR.
+  Novi token dobiješ tako što obrišeš taj fajl i restartuješ Jarvisa, pa ga ponovo upišeš u aplikaciju.
 - Veza je običan HTTP unutar kućne mreže, pa zato treba `Allow Arbitrary Loads`.
   **Ne otvaraj port na ruteru.** Za upotrebu van kuće koristi Tailscale, jer on šifruje vezu.
 - Komande sa telefona **ne mogu da pokreću shell (BASH)**. Gašenje, restart i spavanje traže potvrdu.
@@ -129,8 +129,8 @@ Tailscale je besplatna, šifrovana privatna mreža između tvojih uređaja. Ne o
    Tailscale se posle toga sam pali pri svakom startu PC-ja.
 2. **iPhone:** instaliraj **Tailscale** iz App Store-a, prijavi se **istim nalogom** i uključi ga.
    U podešavanjima Tailscale aplikacije uključi da stalno bude povezan (VPN On Demand).
-3. Na PC-ju ponovo pokreni `python assistant.py --qr` i skeniraj QR kod.
-   Sad se u aplikaciju upisuje Tailscale adresa (`100.x.x.x`), koja radi **i kod kuće i na mobilnim podacima**.
+3. U aplikaciji, za Host upiši Tailscale adresu PC-ja (`100.x.x.x`, `tailscale ip -4`).
+   Ona radi **i kod kuće i na mobilnim podacima**.
 4. U admin panelu Tailscale-a (login.tailscale.com), kod PC-ja izaberi **Disable key expiry**,
    da ne moraš da se prijavljuješ ponovo na svakih 180 dana.
 5. Ako ti je uključen firewall (`ufw`):
@@ -168,12 +168,13 @@ iPhone/Watch --(Tailscale, bilo gde)--> Xiaomi kod kuće --(Wi-Fi, magic packet)
    bash ~/JarvisApp/Android/setup_termux.sh
    ```
 4. Otvori aplikaciju **Termux:Boot** jednom, da se registruje za pokretanje posle restarta.
-5. Pokreni relay i napravi QR kod:
+5. Pokreni relay i pogledaj token:
    ```bash
    bash ~/.termux/boot/jarvis-wake-relay.sh &
-   python ~/jarvis_wake_relay.py --qr
+   cat ~/.jarvis_wake_token
    ```
-   Skeniraj QR kamerom iPhone-a i izaberi *Open in Jarvis*.
+   U aplikaciji na iPhone-u, **Settings → Turn on PC from anywhere**, ručno upiši Tailscale IP Xiaomija
+   sa portom (`100.x.x.x:8766`) i taj token.
 6. **Da ga HyperOS ne gasi** (Xiaomi agresivno gasi aplikacije u pozadini). Za **Termux**, **Termux:Boot** i **Tailscale**:
    - Settings → Apps → Manage apps → (aplikacija) → **Autostart: ON**
    - (aplikacija) → **Battery saver → No restrictions**

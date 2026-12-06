@@ -294,19 +294,6 @@ final class JarvisModel: ObservableObject {
 
     // MARK: - Podešavanja
 
-    /// jarvis://setup?host=zmaj.local&port=8765&token=...&mac=...&broadcast=...  (QR kod sa PC-ja)
-    func configure(from url: URL) {
-        guard url.scheme == "jarvis",
-              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return }
-        var values: [String: String] = [:]
-        for item in items {
-            if let value = item.value { values[item.name] = value }
-        }
-        apply(settings: values)
-        lastReply = "Settings imported from the PC."
-        Task { await refresh() }
-    }
-
     func apply(settings s: [String: String]) {
         if let v = s["host"], !v.isEmpty { host = v }
         if let v = s["port"], !v.isEmpty { port = v }

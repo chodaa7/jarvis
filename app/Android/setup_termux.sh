@@ -7,7 +7,6 @@ cd "$(dirname "$0")"
 echo "== Instaliram Python =="
 pkg update -y
 pkg install -y python
-pip install --quiet qrcode
 
 echo "== Kopiram program =="
 cp jarvis_wake_relay.py "$HOME/jarvis_wake_relay.py"
@@ -29,5 +28,5 @@ chmod +x "$HOME/.termux/boot/jarvis-wake-relay.sh"
 echo
 echo "Gotovo. Sledeće:"
 echo "  1) Pokreni relay odmah:   bash ~/.termux/boot/jarvis-wake-relay.sh &"
-echo "  2) QR kod za iPhone:      python ~/jarvis_wake_relay.py --qr"
+echo "  2) Token za iPhone:       cat ~/.jarvis_wake_token   (upiši ga ručno u aplikaciju)"
 echo "  3) Log:                   tail -f ~/jarvis_wake_relay.log"

@@ -1,5 +1,5 @@
 //  SettingsView.swift  (samo iPhone)
-//  Najlakše: na PC-ju pokreni  python assistant.py --qr  i skeniraj QR kod kamerom telefona.
+//  Adresa, port, token i MAC se upisuju ručno (bez QR koda, namerno).
 
 import SwiftUI
 
@@ -12,12 +12,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Label("On the PC run:  python assistant.py --qr\nthen scan the QR code with the iPhone camera.",
-                          systemImage: "qrcode.viewfinder")
-                        .font(.footnote)
-                }
-
                 Section {
                     TextField("zmaj.local or 192.168.1.20", text: $model.host)
                         .keyboardType(.URL)
@@ -45,7 +39,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Turn on PC from anywhere (Xiaomi at home)")
                 } footer: {
-                    Text("On the Xiaomi (Termux) run:  python jarvis_wake_relay.py --qr  and scan the QR code.")
+                    Text("Relay token on the Xiaomi (Termux):  cat ~/.jarvis_wake_token")
                 }
 
                 Section {

@@ -143,6 +143,6 @@ echo " * BIOS/UEFI: uključi 'Wake on LAN' / 'Power On By PCI-E' / 'Resume by PC
 echo "   i ISKLJUČI 'ErP Ready' (ili 'EuP'). Boot redosled: prvo Ubuntu (GRUB), ne Windows Boot Manager."
 echo " * Windows (dual boot): isključi 'Fast startup' (Control Panel > Power Options) i u svojstvima"
 echo "   mrežne kartice uključi 'Wake on Magic Packet' - inače PC ugašen iz Windows-a ne reaguje."
-echo " * Telefon:  cd ~/jarvis && source venv/bin/activate && python $SCRIPT_NAME --qr   pa skeniraj QR kod."
+echo " * Telefon:  u aplikaciji ručno upiši Tailscale IP PC-ja, port 8765 i token (token preko Taildrop-a, bez QR koda)."
 echo
 echo "Gotovo. Restartuj PC da proveriš da se Jarvis sam pokrene."
