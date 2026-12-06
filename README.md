@@ -25,7 +25,7 @@ mikrofon ─▶ faster-whisper (small.en) ─▶ brzi regex parser ──▶ akc
 Može više komandi u jednoj rečenici: "open brave, play lofi on youtube and turn the volume to 30".
 
 ### Učenje
-- "when I say 'movie time', open brave and volume 40": pravi tvoju komandu (`custom_commands.json`)
+- "when I say 'movie time', open brave and volume 40": pravi tvoju komandu (`custom_commands.json`). Tako se prave i lične prečice, na primer školski sajt: "when I say 'school', go to www.moja-skola.rs on firefox".
 - ono što AI uspešno uradi, Jarvis zapamti i sledeći put izvrši bez AI-a (`learned_commands.json`)
 - "list my commands", "forget command X", "that was wrong", "forget everything you learned"
 
@@ -75,6 +75,42 @@ Može da radi samo jedan Jarvis odjednom (lock).
 | `DEFAULT_BROWSER` | `firefox` | |
 | `PREKIDAC_URL` | `http://127.0.0.1:8780/cmd/` | servis za svetlo |
 
+## Telefon i sat (`app/`)
+
+iOS i Apple Watch aplikacija (SwiftUI, Liquid Glass) i Android relay za paljenje PC-ja. Detaljno uputstvo je u [app/README.md](app/README.md).
+
+| Folder | Šta je |
+|---|---|
+| `app/iOS/` | iPhone aplikacija: komande glasom (SFSpeechRecognizer), token u Keychain-u, Wake-on-LAN |
+| `app/Watch/` | Apple Watch: komande idu preko telefona (WatchConnectivity) |
+| `app/Shared/` | zajednički kod (klijent za Jarvis API, model, komande); ide u oba targeta |
+| `app/Android/` | `jarvis_wake_relay.py` za stari Android telefon u Termux-u: prima zahtev preko Tailscale-a i šalje Wake-on-LAN PC-ju |
+
+Stanje: kod još nije preveden u Xcode-u do kraja, a paljenje preko relay-a nije testirano. U aplikaciji se adresa, port, token i MAC upisuju ručno u Settings. Ništa od toga nije u kodu.
+
+## Sistemski fajlovi (`system/`)
+
+| Fajl | Gde ide | Šta radi |
+|---|---|---|
+| `jarvis.desktop` | `$HOME/.config/autostart/` | pokreće Jarvisa posle prijave (zameni `YOUR_USER`) |
+| `ydotoold.service` | `/etc/systemd/system/` | ydotool daemon, socket za korisnika 1000 (`sudo systemctl enable --now ydotoold`) |
+| `setup_pc.sh` | pokreni jednom | Wake-on-LAN, GRUB, Ollama i ydotoold servisi, auto-login, autostart; pre svake izmene pita |
+
+## Šta nije u repou i kako se pravi
+
+Ovi fajlovi su lični ili preveliki, pa ih git namerno ne vidi:
+
+| Fajl | Kako nastaje |
+|---|---|
+| `remote_token.txt` | Jarvis ga sam napravi pri prvom pokretanju (nasumičan token, dozvole 600). Na telefon se prenosi ručno ili preko Taildrop-a. |
+| `custom_commands.json` | tvoje komande, `{"okidač": "komanda"}`, na primer `{"movie time": "open brave and volume 40"}`. Pravi se glasom ("when I say ..."), a može i ručno. |
+| `learned_commands.json` | ono što je AI uradio i Jarvis zapamtio: `{"rečenica": {"actions": ["CMD: ..."], "reply": "..."}}`, plus ispravke (`{"alias": "..."}`). Pravi se sam. |
+| `tracks_cache.json`, `notes.txt`, `jarvis.log` | keš Spotify pesama, beleške ("take a note"), log |
+| `venv/`, `piper/` | vidi Instalacija |
+| `CLAUDE.md` | moje beleške za Claude Code sa adresama uređaja; opšti deo je prenet u ovaj README |
+
+Svetlo u sobi traži i servis iz repoa [svetlo](https://github.com/chodaa7/svetlo) na `127.0.0.1:8780`.
+
 ## Bezbednost
 
 - **Shell iz AI-a:** dozvoljeni su samo programi sa liste (`BASH_ALLOWED` i instalirane aplikacije). Odbija se `rm`, `mv`, `sudo`, `curl | sh`, `$(...)`, preusmeravanje u fajlove, `bash -c` sa nečim van liste, interpreteri (`python -c`, `perl -e`) i slično (`bash_allowed()`, `DANGEROUS_SHELL`).
@@ -102,11 +138,13 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 | `Modelfile` | stari `jarvis-ai2` (rezerva) |
 | `start_jarvis.sh` | autostart skripta (piše u `jarvis.log`) |
 | `tests/test_jarvis.py` | testovi |
+| `app/` | iOS, Apple Watch i Android delovi |
+| `system/` | autostart, ydotoold servis, skripta za podešavanje PC-ja |
 
-Lokalno, van git-a: `venv/`, `piper/`, `jarvis.log`, `custom_commands.json`, `learned_commands.json`, `tracks_cache.json`, `notes.txt`, `remote_token.txt`.
 
 ## Izmene
 
+- **Repo:** dodati telefon i sat (`app/`) i sistemski fajlovi (`system/`). Lične prečice (školski sajt) prešle su iz koda u lokalni `custom_commands.json`.
 - **Svetlo u sobi:** "lights on/off" preko [svetlo](https://github.com/chodaa7/svetlo) servisa (BT05 → Arduino → servo).
 - **AI samo uz "Jarvis":** razgovor u sobi i video više ne pokreću AI.
 - **Prepoznavanje imena:** Whisper varijante "zarves", "Darvish", "Jervis"; dok nešto svira, traži se ime.

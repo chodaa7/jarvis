@@ -127,7 +127,7 @@ ALLOW_LLM_BASH = True       # BASH: komande iz LLM-a (opasne su blokirane)
 WHISPER_PROMPT = (  # kratko = brže (Whisper prihvata najviše ~220 tokena)
     "Jarvis, open Spotify, focus Brave, minimize Firefox, fullscreen, open Viber, open file main.c in code, "
     "run 6.c, play the third video, next video, pause playback, resume playback, skip 10 minutes, "
-    "open Gmail on Firefox, switch to speakers, E-school. "
+    "open Gmail on Firefox, switch to speakers. "
     "Play Legalna by Maya Berovic on Spotify. Jala Brat, Buba Corelli, Coby, Hurricane, Poljupci u zoru, "
     "Foliro, Avmedov, Mahala, Furia, Bericet, Nikolija, Rasta, Devito, Relja, Voyage, Nucci, Teodora, "
     "Senidah, Futura, Pezzy, BigPuffer."
@@ -285,7 +285,6 @@ WEBSITES = {
     "netflix": "https://www.netflix.com",
     "instagram": "https://www.instagram.com",
     "facebook": "https://www.facebook.com",
-    "moodle": "http://www.school.example/",
     "youtube music": "https://music.youtube.com",
     "whatsapp": "https://web.whatsapp.com", "whats app": "https://web.whatsapp.com",
     "claude": "https://claude.ai", "reddit": "https://www.reddit.com", "twitter": "https://x.com",
@@ -3292,11 +3291,6 @@ def plan_command(s: str, ctx: Optional[str] = None) -> Optional[Action]:
     if m:  # drugi oblik: "open youtube and play lofi" -> "play lofi" posle "open youtube"
         q, b = m.group(1).strip(), _browser_from_ctx(yt_browser, ctx)
         return Action(f"Playing {q} on YouTube", lambda q=q, b=b: play_youtube_video(q, b), b or DEFAULT_BROWSER)
-
-    # --- E-school Moodle ---
-    if re.search(r"\b(?:e\s?-?\s?)?(?:school|school)\b|\bmoodle\b|\b(?:concert|contour|conch)\b.*\bfirefox\b", s) or re.fullmatch(
-            r"(?:open|search|go to)?\s*(?:the\s+)?(?:e\s?-?\s?|a-)?(?:contour|concert|conch|konchar|concar)", s):
-        return Action("Opening E-school Moodle", lambda: open_url(WEBSITES["moodle"]), DEFAULT_BROWSER)
 
     # --- Tajmer / podsetnik ---
     m = (re.search(rf"\b(?:timer|alarm|countdown)\b.*?\b(\d+)\s*{UNIT_RE}\b", n)

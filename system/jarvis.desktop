@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Jarvis
+Exec=/home/YOUR_USER/jarvis/start_jarvis.sh
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3

@@ -1,0 +1,9 @@
+[Unit]
+Description=ydotool daemon za Jarvisa
+
+[Service]
+ExecStart=/usr/bin/ydotoold --socket-path=/tmp/.ydotool_socket --socket-own=1000:1000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

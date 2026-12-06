@@ -34,7 +34,6 @@ Rules:
 - "stop" or "pause" means pause. Never resume when the user says stop.
 - Never claim you did something unless a command line does it. If you cannot do it, the first line is NONE and say so honestly.
 - Questions and small talk: first line NONE, then the answer.
-- E-school, school, contour, concert, a-conch means the school Moodle: OPEN_URL: http://www.school.example/
 
 Examples:
 User: play Follupziu Zorba and Hurkens

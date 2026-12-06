@@ -8,4 +8,6 @@
 !/Modelfile.ai3
 !/start_jarvis.sh
 !/tests/
+!/app/
+!/system/
 /tests/__pycache__/
