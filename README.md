@@ -57,7 +57,9 @@ cd $HOME/jarvis && venv/bin/python assistant.py
 nohup $HOME/jarvis/start_jarvis.sh >/dev/null 2>&1 &
 tail -f $HOME/jarvis/jarvis.log
 # restart
-pkill -f "[p]ython -u assistant.py"; sleep 1; nohup $HOME/jarvis/start_jarvis.sh >/dev/null 2>&1 &
+# preko systemd-a: Jarvis pokrenut iz terminala neke aplikacije (npr. Claude) nasledi njen AppArmor profil,
+# pa mu Spotify (snap) odbija komande
+pkill -f "[p]ython -u assistant.py"; sleep 1; systemd-run --user --collect $HOME/jarvis/start_jarvis.sh
 ```
 
 Može da radi samo jedan Jarvis odjednom (lock).
@@ -145,6 +147,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Restart preko systemd-a:** Jarvis restartovan iz terminala u Claude aplikaciji nasledi njen AppArmor profil, pa mu Spotify (snap) tiho odbija pause/play. `systemd-run --user` ga pokreće čistog, kao autostart.
 - **Kratke komande se više ne gube:** "pause" Whisper čuje nesigurno ("puzzle"), pa ga je filter bacao. Sada nesiguran tekst prolazi ako ga parser prepozna kao komandu, a šum ("ciao vies", "kukukas") se i dalje baca.
 - **Ime se više ne gubi:** Whisper je "Jarvis" čuo tačno, ali nesigurno (kratka reč), pa ga je filter halucinacija bacao i Jarvis se nije javljao. Sada deo sa imenom prolazi filter, osim ako Whisper kaže da tu uopšte nema govora.
 - **Bezbednost shell-a i svetla:** `gsettings` i `bluetoothctl` iz AI-a samo sa bezbednim argumentima (prečica na tastaturi preko `gsettings` je mogla da pokrene bilo koju komandu). Prekidač za svetlo traži token, pa ga ne može pokrenuti svaki uređaj u Tailscale mreži.
