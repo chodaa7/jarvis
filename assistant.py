@@ -2517,6 +2517,20 @@ def bluetooth(on: Optional[bool]) -> str:
     return "Bluetooth off" if r and r.returncode == 0 else "Sorry, I couldn't turn Bluetooth off"
 
 
+PREKIDAC_URL = "http://127.0.0.1:8780/cmd/"  # prekidac.service (Claude Code/arduino): BLE -> BT05 -> Arduino -> servo
+
+
+def room_light(on: bool) -> str:
+    """Svetlo u sobi preko prekidac servisa. Ide kroz servis (ne direktno), jer on drži jedinu BLE vezu i lock."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(PREKIDAC_URL + ("1" if on else "2"), method="POST"),
+                                    timeout=45):
+            return "Light on" if on else "Light off"
+    except Exception as e:
+        print(f" [svetlo] greška: {getattr(e, 'read', lambda: b'')().decode(errors='ignore') or e}", flush=True)
+        return "Sorry, the light switch didn't respond"
+
+
 _ddc_displays: list = []
 
 
@@ -2610,6 +2624,8 @@ HELP_TEXT = ("I can open, close, focus, minimize and maximize apps, open and run
              "browser tabs, volume, timers, notes, weather, system info, screenshots, dark mode and much more.")
 
 
+_LIGHT_WORDS = {"light", "lights", "lamp", "turn", "switch", "put", "the", "my", "room", "please", "on", "off",
+                "kill", "now", "jarvis"}
 _BT_WORDS = {"bluetooth", "turn", "switch", "toggle", "put", "the", "my", "please", "on", "off", "enable", "disable",
              "activate", "deactivate", "start", "kill", "now", "jarvis"}
 
@@ -2728,6 +2744,10 @@ def plan_extra(s: str, n: str, ctx: Optional[str]) -> Optional["Action"]:
                 True if words & {"on", "enable", "activate", "start"} else None)
         if want is not None or words & {"toggle", "switch"}:
             return Action("", lambda want=want: bluetooth(want))
+
+    # --- Svetlo u sobi (BT05 prekidač): samo "upali/ugasi svetlo", ne "light mode" ni "night light" ---
+    if words & {"light", "lights", "lamp"} and words <= _LIGHT_WORDS and words & {"on", "off", "kill"}:
+        return Action("", lambda on="on" in words: room_light(on))
 
     # --- Osvetljenje monitora ---
     if re.search(r"\bbrightness\b", s) or (re.search(r"\b(?:screen|monitor|display|it)\b", s)

@@ -85,6 +85,14 @@ class Parser(unittest.TestCase):
         self.check("bluetooth on", "bluetooth", (True,))
         self.assertIsNone(plan("connect my bluetooth headphones"))
 
+    def test_room_light(self):
+        for t in ["turn off the lights", "lights off", "kill the lights", "turn the light off please"]:
+            self.check(t, "room_light", (False,))
+        for t in ["turn on the light", "lights on", "turn the lamp on"]:
+            self.check(t, "room_light", (True,))
+        for t in ["turn on light mode", "turn on night light"]:
+            self.assertNotIn("room_light", plan(t)[-1][0], t)
+
     def test_brightness(self):
         self.check("brightness down 10", "brightness", (10, True))       # korak, ne "postavi na 10"
         self.check("turn the brightness up to 80", "brightness", (80,))  # "to" = tačna vrednost

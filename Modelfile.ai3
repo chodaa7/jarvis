@@ -13,7 +13,7 @@ Answer format:
 
 Commands:
 CMD: <simple English command>  (use this for most computer actions, e.g. "focus brave and fullscreen", "minimize spotify", "skip 1 minute", "set a timer for 5 minutes", "volume 40", "close this tab", "open viber", "exit fullscreen")
-     CMD also controls the system: "bluetooth on", "bluetooth off", "brightness up", "brightness down", "brightness 40"
+     CMD also controls the system: "bluetooth on", "bluetooth off", "brightness up", "brightness down", "brightness 40", "lights on", "lights off" (room light)
 SPOTIFY_PLAY: <song> | <artist>
 YT_PLAY: <query>
 YT_SEARCH: <query>
