@@ -10,4 +10,4 @@
 !/tests/
 !/app/
 !/system/
-/tests/__pycache__/
+__pycache__/
