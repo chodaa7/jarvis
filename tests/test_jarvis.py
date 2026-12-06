@@ -88,6 +88,19 @@ class WhisperFilter(unittest.TestCase):
             self.assertEqual(A._hallucination(t), "", t)
 
 
+    def test_keeps_unsure_wake_word(self):
+        # u logu: "JARVIS" i "jarves." sa lp=-1.08 su bili odbačeni pa Jarvis nije reagovao na ime
+        from types import SimpleNamespace as S
+        from unittest import mock
+        seg = lambda t, nsp=0.02: S(text=t, no_speech_prob=nsp, avg_logprob=-1.08, compression_ratio=0.5)
+        cases = [(seg("JARVIS"), "JARVIS"), (seg("jarves."), "jarves."), (seg("ciao de biz"), ""),
+                 (seg("Jarvis", nsp=0.9), "")]
+        for s, want in cases:
+            model = mock.Mock(transcribe=mock.Mock(return_value=([s], None)))
+            with mock.patch.object(A, "stt_model", model, create=True):
+                self.assertEqual(A.transcribe(A.np.full(1600, 0.1, dtype=A.np.float32)), want, s.text)
+
+
 class MicStartup(unittest.TestCase):
     def test_retries_until_pipewire_is_back(self):
         from unittest import mock

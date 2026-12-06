@@ -1598,7 +1598,9 @@ def transcribe(audio: np.ndarray) -> str:
     parts = []
     for s in segments:
         # Whisper sam kaže da tu verovatno nema govora / da nije siguran -> izmišljen tekst iz šuma
-        if (s.no_speech_prob > 0.8 or (s.no_speech_prob > 0.5 and s.avg_logprob < -0.6)
+        # ime "Jarvis" Whisper čuje sa lp oko -1.1 (kratka reč), pa ga stroži prag ne sme da baci
+        wake = has_wake_word(s.text) and s.no_speech_prob <= 0.8
+        if not wake and (s.no_speech_prob > 0.8 or (s.no_speech_prob > 0.5 and s.avg_logprob < -0.6)
                 or s.avg_logprob < -1.0 or s.compression_ratio > 2.4):
             # u log, da se vidi ako filter proguta pravu komandu (pa da se pragovi podese)
             print(f" [odbačeno (Whisper nesiguran: nsp={s.no_speech_prob:.2f} lp={s.avg_logprob:.2f} "
