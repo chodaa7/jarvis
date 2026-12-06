@@ -1600,6 +1600,10 @@ def transcribe(audio: np.ndarray) -> str:
         # Whisper sam kaže da tu verovatno nema govora / da nije siguran -> izmišljen tekst iz šuma
         # ime "Jarvis" Whisper čuje sa lp oko -1.1 (kratka reč), pa ga stroži prag ne sme da baci
         wake = has_wake_word(s.text) and s.no_speech_prob <= 0.8
+        # kratka komanda ("pause" -> "puzzle") je takođe nesigurna; ako je parser zna, nije izmišljena iz šuma
+        unsure = s.avg_logprob < -1.0 and s.avg_logprob >= -1.6 and s.no_speech_prob <= 0.5 and s.compression_ratio <= 2.4
+        if unsure and _is_command(s.text):
+            wake = True
         if not wake and (s.no_speech_prob > 0.8 or (s.no_speech_prob > 0.5 and s.avg_logprob < -0.6)
                 or s.avg_logprob < -1.0 or s.compression_ratio > 2.4):
             # u log, da se vidi ako filter proguta pravu komandu (pa da se pragovi podese)
@@ -1617,6 +1621,15 @@ def transcribe(audio: np.ndarray) -> str:
 
 _FILLERS = {"uh", "um", "umm", "uhm", "ugh", "hmm", "hm", "mm", "mmm", "ah", "oh", "eh", "er", "huh",
             "you", "bye", "thanks", "thank you", "thank you for watching"}
+
+
+def _is_command(text: str) -> bool:
+    """Da li brzi parser zna ovu rečenicu (ništa ne izvršava)."""
+    try:
+        _plan_ctx["site"] = None
+        return _plan_all(split_commands(normalize(text))) is not None
+    except Exception:
+        return False
 
 
 def _hallucination(text: str) -> str:
@@ -3007,6 +3020,7 @@ ASR_FIXES = [
     (r"\bnot\s*bad\b|\bnote\s*pad\b", "notepad"),
     (r"^(?:clothes|cloth|clothe|clos)\b", "close"),
     (r"^(?:hows|how is|paws|pose|pours|power|pals)\s+(spotify|firefox|brave|youtube)$", r"pause \1"),
+    (r"^(?:puzzle|paws|pose|pals|polls)$", "pause"),
 ]
 
 GARBAGE = {"open", "close", "play", "pause", "you", "the", "thank you", "thanks", "uh", "um",

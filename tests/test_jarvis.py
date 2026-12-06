@@ -94,6 +94,7 @@ class WhisperFilter(unittest.TestCase):
         from unittest import mock
         seg = lambda t, nsp=0.02: S(text=t, no_speech_prob=nsp, avg_logprob=-1.08, compression_ratio=0.5)
         cases = [(seg("JARVIS"), "JARVIS"), (seg("jarves."), "jarves."), (seg("ciao de biz"), ""),
+                 (seg("puzzle,"), "puzzle,"), (seg("pause all"), "pause all"), (seg("kukukas."), ""),
                  (seg("Jarvis", nsp=0.9), "")]
         for s, want in cases:
             model = mock.Mock(transcribe=mock.Mock(return_value=([s], None)))

@@ -145,6 +145,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Kratke komande se više ne gube:** "pause" Whisper čuje nesigurno ("puzzle"), pa ga je filter bacao. Sada nesiguran tekst prolazi ako ga parser prepozna kao komandu, a šum ("ciao vies", "kukukas") se i dalje baca.
 - **Ime se više ne gubi:** Whisper je "Jarvis" čuo tačno, ali nesigurno (kratka reč), pa ga je filter halucinacija bacao i Jarvis se nije javljao. Sada deo sa imenom prolazi filter, osim ako Whisper kaže da tu uopšte nema govora.
 - **Bezbednost shell-a i svetla:** `gsettings` i `bluetoothctl` iz AI-a samo sa bezbednim argumentima (prečica na tastaturi preko `gsettings` je mogla da pokrene bilo koju komandu). Prekidač za svetlo traži token, pa ga ne može pokrenuti svaki uređaj u Tailscale mreži.
 - **Mikrofon pri paljenju:** ako PipeWire baš tada padne i ustane, Jarvis čeka i pokušava ponovo (do 60 s) umesto da se ugasi.
