@@ -1,0 +1,115 @@
+# Jarvis
+
+Lokalni glasovni asistent (na engleskom) za Ubuntu sa GNOME-om na Wayland-u. Ništa ne ide u cloud: sluh, mozak i glas rade na tvom računaru.
+
+```
+mikrofon ─▶ faster-whisper (small.en) ─▶ brzi regex parser ──▶ akcija (ydotool, gdbus, playerctl, pactl...)
+                                              │ ne razume
+                                              ▼
+                                   Ollama: jarvis-ai3 (Qwen3 8B) ─▶ komande + odgovor ─▶ Piper TTS
+```
+
+## Šta ume
+
+| Oblast | Primeri |
+|---|---|
+| Aplikacije i prozori | "open firefox", "close discord", "minimize spotify", "focus brave and fullscreen" |
+| Muzika i video | "pause", "next song", "play Jala Brat", "skip thirty seconds", "open youtube and play lofi" |
+| Zvuk | "volume 30", "volume up up up" |
+| Svetlo u sobi | "lights on", "turn off the lights" (preko [svetlo](https://github.com/chodaa7/svetlo) prekidača) |
+| Sistem | "turn off bluetooth", "make the screen darker", "brightness 40", "dark mode", "night light" |
+| Fajlovi i terminal | "open my downloads folder", "open a terminal in my jarvis folder", "run htop in the terminal" |
+| Ostalo | "set a timer for five minutes", "take a note buy milk", "what's the weather in Belgrade", "search the web for ..." |
+| Pitanja | "Jarvis, what is the capital of France?" (odgovara lokalni AI) |
+
+Može više komandi u jednoj rečenici: "open brave, play lofi on youtube and turn the volume to 30".
+
+### Učenje
+- "when I say 'movie time', open brave and volume 40": pravi tvoju komandu (`custom_commands.json`)
+- ono što AI uspešno uradi, Jarvis zapamti i sledeći put izvrši bez AI-a (`learned_commands.json`)
+- "list my commands", "forget command X", "that was wrong", "forget everything you learned"
+
+### Kada reaguje
+- Komande koje parser zna rade i bez imena.
+- Sve ostalo (pitanja, AI) ide samo uz "Jarvis, ..." ili u roku od 10 s posle prethodne komande. Tako razgovor u sobi ne pokreće AI.
+- Dok nešto svira, svaka komanda traži "Jarvis, ...", da video ne bi izdavao komande.
+
+## Instalacija
+
+Potrebno: Ubuntu (GNOME, Wayland), Python 3, [Ollama](https://ollama.com), [Piper](https://github.com/rhasspy/piper) sa glasom `en_US-lessac-medium`, `ydotool`, `playerctl`, `pactl`, `wl-copy`, GNOME ekstenzija **Window Calls**. Opciono `ddcutil` (osvetljenje monitora) i `ptyxis` (terminal).
+
+```bash
+cd $HOME && git clone https://github.com/chodaa7/jarvis.git && cd jarvis
+python3 -m venv venv
+venv/bin/pip install faster-whisper sounddevice numpy requests
+ollama pull qwen3:8b
+ollama create jarvis-ai3 -f Modelfile.ai3
+```
+
+Piper ide u `piper/` (`piper/piper` i `piper/en_US-lessac-medium.onnx`). ydotool treba `ydotoold` servis sa socket-om `/tmp/.ydotool_socket`.
+
+## Pokretanje
+
+```bash
+# ručno (greške se vide u terminalu)
+cd $HOME/jarvis && venv/bin/python assistant.py
+# u pozadini, sa logom (isto radi autostart)
+nohup $HOME/jarvis/start_jarvis.sh >/dev/null 2>&1 &
+tail -f $HOME/jarvis/jarvis.log
+# restart
+pkill -f "[p]ython -u assistant.py"; sleep 1; nohup $HOME/jarvis/start_jarvis.sh >/dev/null 2>&1 &
+```
+
+Može da radi samo jedan Jarvis odjednom (lock).
+
+## Podešavanja (vrh `assistant.py`)
+
+| Promenljiva | Podrazumevano | Značenje |
+|---|---|---|
+| `STT_MODEL`, `STT_BEAM` | `small.en`, 3 | Whisper model (izmereno na mom glasu kao najbolji odnos brzine i tačnosti) |
+| `LLM_MODEL` | `jarvis-ai3` | rezerva: `jarvis-ai2` iz `Modelfile` |
+| `WAKE_WORD_REQUIRED` | `False` | `True` = uvek traži "Jarvis" |
+| `LLM_NEEDS_WAKE` | `True` | AI samo uz "Jarvis" |
+| `WAKE_WHEN_MEDIA` | `True` | dok nešto svira, traži "Jarvis" |
+| `ALLOW_LLM_BASH` | `True` | AI sme da pokrene bezbedne shell komande (vidi Bezbednost) |
+| `DEFAULT_BROWSER` | `firefox` | |
+| `PREKIDAC_URL` | `http://127.0.0.1:8780/cmd/` | servis za svetlo |
+
+## Bezbednost
+
+- **Shell iz AI-a:** dozvoljeni su samo programi sa liste (`BASH_ALLOWED` i instalirane aplikacije). Odbija se `rm`, `mv`, `sudo`, `curl | sh`, `$(...)`, preusmeravanje u fajlove, `bash -c` sa nečim van liste, interpreteri (`python -c`, `perl -e`) i slično (`bash_allowed()`, `DANGEROUS_SHELL`).
+- **Daljinsko upravljanje** (port 8765, web strana za telefon):
+  - pušta samo Tailscale i localhost (`REMOTE_ALLOW_LAN=False`)
+  - token se šalje u header-u
+  - posle 10 pogrešnih tokena ta adresa je blokirana 15 minuta
+  - sa telefona nema kucanja, shell-a ni učenja novih komandi
+- `remote_token.txt` se pravi sam pri prvom pokretanju i **nikad ne ide u git** (`.gitignore` pušta samo navedene fajlove).
+
+## Testovi
+
+```bash
+cd $HOME/jarvis && venv/bin/python -m unittest -v tests.test_jarvis
+```
+
+Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, prepoznavanje imena, Whisper filter i parser.
+
+## Fajlovi
+
+| Fajl | Šta je |
+|---|---|
+| `assistant.py` | ceo Jarvis |
+| `Modelfile.ai3` | sistemski prompt za `jarvis-ai3` (Qwen3 8B) |
+| `Modelfile` | stari `jarvis-ai2` (rezerva) |
+| `start_jarvis.sh` | autostart skripta (piše u `jarvis.log`) |
+| `tests/test_jarvis.py` | testovi |
+
+Lokalno, van git-a: `venv/`, `piper/`, `jarvis.log`, `custom_commands.json`, `learned_commands.json`, `tracks_cache.json`, `notes.txt`, `remote_token.txt`.
+
+## Izmene
+
+- **Svetlo u sobi:** "lights on/off" preko [svetlo](https://github.com/chodaa7/svetlo) servisa (BT05 → Arduino → servo).
+- **AI samo uz "Jarvis":** razgovor u sobi i video više ne pokreću AI.
+- **Prepoznavanje imena:** Whisper varijante "zarves", "Darvish", "Jervis"; dok nešto svira, traži se ime.
+- **Parser:** YouTube posle "open youtube", "search the web for ...", "weather like ...". Dodati testovi.
+- **Nove komande:** Bluetooth, osvetljenje oba monitora (DDC/CI), terminal (ptyxis), Qwen3 8B model.
+- **Pouzdanost i bezbednost:** oporavak mikrofona, filter Whisper halucinacija, strožiji shell filter.

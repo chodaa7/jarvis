@@ -4,8 +4,8 @@
 !/.gitignore
 !/assistant.py
 !/Modelfile
+!/README.md
 !/Modelfile.ai3
 !/start_jarvis.sh
-!/CLAUDE.md
 !/tests/
 /tests/__pycache__/
