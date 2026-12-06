@@ -4721,6 +4721,7 @@ def main():
 
             text = strip_wake_word(user_text)
             if not re.sub(r"\W", "", text):
+                print("AI: Yes? (čekam komandu)", flush=True)
                 speak("Yes?")
                 followup_until = time.time() + FOLLOWUP_SEC
                 continue
