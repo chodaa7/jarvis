@@ -145,6 +145,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Mikrofon pri paljenju:** ako PipeWire baš tada padne i ustane, Jarvis čeka i pokušava ponovo (do 60 s) umesto da se ugasi.
 - **Bez QR koda:** izbačeni `--qr` (PC i Android relay) i uvoz podešavanja preko `jarvis://` linka u aplikaciji. Token se upisuje ručno (Taildrop), jer QR i link mogu da procure ili da ih neko podmetne.
 - **Repo:** dodati telefon i sat (`app/`) i sistemski fajlovi (`system/`). Lične prečice (školski sajt) prešle su iz koda u lokalni `custom_commands.json`.
 - **Svetlo u sobi:** "lights on/off" preko [svetlo](https://github.com/chodaa7/svetlo) servisa (BT05 → Arduino → servo).

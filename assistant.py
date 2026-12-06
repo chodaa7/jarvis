@@ -1448,7 +1448,21 @@ class Mic:
         self.ambient = MIN_NOISE_FLOOR / 2.5
         self.last_cb = time.time()
         self.failures = 0
-        self.stream = self._open()
+        self.stream = self._open_retry()
+
+    def _open_retry(self, tries: int = 30):
+        """Pri paljenju PC-ja PipeWire ume da padne i ustane. Dok ga nema, PortAudio ne vidi mikrofon,
+        pa ga posle čekanja inicijalizujemo ponovo da bi opet pročitao uređaje."""
+        for i in range(tries):
+            try:
+                return self._open()
+            except sd.PortAudioError as e:
+                if i == tries - 1:
+                    raise
+                print(f" [MIKROFON]: nije dostupan ({e}), pokušavam ponovo za 2 s...", flush=True)
+                time.sleep(2)
+                sd._terminate()
+                sd._initialize()
 
     def _open(self):
         return sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",

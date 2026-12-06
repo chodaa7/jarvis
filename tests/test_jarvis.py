@@ -71,6 +71,23 @@ class WhisperFilter(unittest.TestCase):
             self.assertEqual(A._hallucination(t), "", t)
 
 
+class MicStartup(unittest.TestCase):
+    def test_retries_until_pipewire_is_back(self):
+        from unittest import mock
+        m = A.Mic.__new__(A.Mic)
+        calls = []
+        def fake_open():
+            calls.append(1)
+            if len(calls) < 3:
+                raise A.sd.PortAudioError("Error querying device -1")
+            return "stream"
+        m._open = fake_open
+        with mock.patch.object(A.time, "sleep"), mock.patch.object(A.sd, "_terminate") as t, \
+                mock.patch.object(A.sd, "_initialize"):
+            self.assertEqual(m._open_retry(), "stream")
+        self.assertEqual((len(calls), t.call_count), (3, 2))
+
+
 class Parser(unittest.TestCase):
     def check(self, text, func, args=None):
         p = plan(text)
