@@ -4328,13 +4328,17 @@ def process_reply(raw_reply: str, user_text: str = "", allow_bash: bool = True) 
 # =====================================================================
 # Whisper "Jarvis" piše na mnogo načina (zarves, zharves, darvish, jervis, javis...): pravilo po zvuku,
 # ne spisak. Početak dž/ž/z/j/d/g + "arv/erv" + is/es/us(h). Ne hvata service, harvest, travis, jars.
-_WAKE_RE = "|".join(WAKE_WORDS) + r"|(?:j|dj|dz|zh|z|d|g)[ae]rv[aeiouy]s{1,2}h?|jav[aeiouy]s{1,2}h?"
+_WAKE_RE = "|".join(WAKE_WORDS) + r"|(?:j|dj|dz|zh|z|d|g)[ae]rv[aeiouy]s{1,2}h?a?|jav[aeiouy]s{1,2}h?"
 
 
 def media_playing() -> bool:
     """Da li išta svira (Spotify, YouTube u browseru... sve što se javlja preko MPRIS-a)."""
     r = run(["playerctl", "--all-players", "status"], timeout=2)
     return bool(r and "Playing" in r.stdout)
+
+
+def is_media_control(text: str) -> bool:
+    return re.match(r"(?:pause|stop|resume|play|next|previous|skip|volume|mute|unmute)\b", normalize(text)) is not None
 
 
 def has_wake_word(text: str) -> bool:
@@ -4729,7 +4733,8 @@ def main():
                 if WAKE_WORD_REQUIRED:
                     continue
                 # dok svira muzika/video, mikrofon čuje i njih -> tada samo "Jarvis, ..." (zvučnik ne izdaje komande)
-                if WAKE_WHEN_MEDIA and media_playing():
+                # ali "pause"/"next"/"volume" baš tada treba; video koji kaže "pause" ne pravi štetu
+                if WAKE_WHEN_MEDIA and not is_media_control(user_text) and media_playing():
                     print(f" [ignorisano - nešto svira, reci 'Jarvis ...']: {user_text}", flush=True)
                     continue
 

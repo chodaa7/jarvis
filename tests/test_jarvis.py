@@ -67,12 +67,19 @@ class BashFilter(unittest.TestCase):
 
 class WakeWord(unittest.TestCase):
     def test_variants(self):
-        for t in ["Jarvis, pause", "zarves next song", "Zharves volume 30", "Darvish play x", "Jervis.", "hey javis"]:
+        for t in ["Jarvis, pause", "zarves next song", "Zharves volume 30", "Darvish play x", "Jervis.", "hey javis", "darvesa puzzle playback"]:
             self.assertTrue(A.has_wake_word(t), t)
 
     def test_not_wake(self):
         for t in ["the service is down", "harvest moon", "travis scott", "open the jars", "marvis", "pause"]:
             self.assertFalse(A.has_wake_word(t), t)
+
+    def test_media_control_while_playing(self):
+        # dok Spotify svira, "pause" mora da prođe i bez imena (inače se muzika ne može zaustaviti)
+        for t in ["pause all playback.", "pause spotify,", "puzzle playback", "next song", "volume 30"]:
+            self.assertTrue(A.is_media_control(t), t)
+        for t in ["open firefox", "that was sweet huh", "playing with my dog", "i'll play back."]:
+            self.assertFalse(A.is_media_control(t), t)
 
     def test_strip(self):
         self.assertEqual(A.strip_wake_word("Darvish, play Jala Brat"), "play Jala Brat")

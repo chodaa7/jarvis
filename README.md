@@ -32,7 +32,7 @@ Može više komandi u jednoj rečenici: "open brave, play lofi on youtube and tu
 ### Kada reaguje
 - Komande koje parser zna rade i bez imena.
 - Sve ostalo (pitanja, AI) ide samo uz "Jarvis, ..." ili u roku od 10 s posle prethodne komande. Tako razgovor u sobi ne pokreće AI.
-- Dok nešto svira, svaka komanda traži "Jarvis, ...", da video ne bi izdavao komande.
+- Dok nešto svira, komande traže "Jarvis, ...", da video ne bi izdavao komande. Izuzetak su pause, stop, play, next, previous, skip, volume i mute: one rade i bez imena.
 
 ## Instalacija
 
@@ -147,6 +147,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Pause dok muzika svira:** dok nešto svira, Jarvis je ignorisao sve bez "Jarvis", pa i "pause". Sada kontrola muzike i zvuka radi i bez imena.
 - **Restart preko systemd-a:** Jarvis restartovan iz terminala u Claude aplikaciji nasledi njen AppArmor profil, pa mu Spotify (snap) tiho odbija pause/play. `systemd-run --user` ga pokreće čistog, kao autostart.
 - **Kratke komande se više ne gube:** "pause" Whisper čuje nesigurno ("puzzle"), pa ga je filter bacao. Sada nesiguran tekst prolazi ako ga parser prepozna kao komandu, a šum ("ciao vies", "kukukas") se i dalje baca.
 - **Ime se više ne gubi:** Whisper je "Jarvis" čuo tačno, ali nesigurno (kratka reč), pa ga je filter halucinacija bacao i Jarvis se nije javljao. Sada deo sa imenom prolazi filter, osim ako Whisper kaže da tu uopšte nema govora.
