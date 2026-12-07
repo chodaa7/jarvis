@@ -710,6 +710,17 @@ def browser_keys(hint: Optional[str], *combos: str, label: str = "") -> None:
 # =====================================================================
 # AUDIO IZLAZ (nepromenjeno)
 # =====================================================================
+def streams_to_move(pactl_json: str) -> list:
+    """ID-jevi zvukova aplikacija. Preskace izlaz filtera "Zvucnici + Subwoofer": on mora ostati na
+    zvucnoj karti, inace posle "switch to headphones" i zvucnici+sub sviraju na slusalicama."""
+    try:
+        inputs = json.loads(pactl_json or "[]")
+    except ValueError:
+        return []
+    return [str(i["index"]) for i in inputs
+            if i.get("properties", {}).get("node.name") != "subwoofer_output"]
+
+
 def switch_audio_output(device_type: str) -> str:
     try:
         res = subprocess.run(["pactl", "list", "sinks"], text=True, capture_output=True)
@@ -726,6 +737,9 @@ def switch_audio_output(device_type: str) -> str:
             full_info = f"{sink_name} {desc_m.group(1) if desc_m else ''} {port_m.group(1) if port_m else ''}".lower()
 
             if device_type == "speakers":
+                if sink_name == "subwoofer_sink":  # zvucnici + sub (filter u ~/.config/pipewire): uvek prvi izbor
+                    chosen_sink = sink_name
+                    break
                 if any(k in full_info for k in ("lineout", "line out", "analog-stereo", "starship", "built-in")):
                     if "hdmi" not in full_info and "logitech" not in full_info and "bluez" not in full_info:
                         chosen_sink = sink_name
@@ -752,11 +766,9 @@ def switch_audio_output(device_type: str) -> str:
             subprocess.run(["pactl", "set-default-sink", chosen_sink], stdout=DEVNULL, stderr=DEVNULL)
             if device_type == "speakers":
                 subprocess.run(["pactl", "set-sink-port", chosen_sink, "analog-output-lineout"], stdout=DEVNULL, stderr=DEVNULL)
-            inputs = subprocess.run(["pactl", "list", "short", "sink-inputs"], text=True, capture_output=True)
-            for line in inputs.stdout.splitlines():
-                parts = line.split()
-                if parts:
-                    subprocess.run(["pactl", "move-sink-input", parts[0], chosen_sink], stdout=DEVNULL, stderr=DEVNULL)
+            for sid in streams_to_move(subprocess.run(["pactl", "--format=json", "list", "sink-inputs"],
+                                                       text=True, capture_output=True).stdout):
+                subprocess.run(["pactl", "move-sink-input", sid, chosen_sink], stdout=DEVNULL, stderr=DEVNULL)
             print(f" [AUDIO IZLAZ -> {device_type.upper()}]: {chosen_sink}")
             return f"Switched audio to {device_type}"
     except Exception as e:

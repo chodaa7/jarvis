@@ -147,6 +147,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Zvučnici + sub ostaju na zvučnicima:** "switch to headphones" je selio i izlaz bas filtera na slušalice, pa je posle i "Zvučnici + Subwoofer" svirao na slušalicama. Sada se taj izlaz nikad ne pomera, a "switch to speakers" bira "Zvučnici + Subwoofer".
 - **Pause dok muzika svira:** dok nešto svira, Jarvis je ignorisao sve bez "Jarvis", pa i "pause". Sada kontrola muzike i zvuka radi i bez imena.
 - **Restart preko systemd-a:** Jarvis restartovan iz terminala u Claude aplikaciji nasledi njen AppArmor profil, pa mu Spotify (snap) tiho odbija pause/play. `systemd-run --user` ga pokreće čistog, kao autostart.
 - **Kratke komande se više ne gube:** "pause" Whisper čuje nesigurno ("puzzle"), pa ga je filter bacao. Sada nesiguran tekst prolazi ako ga parser prepozna kao komandu, a šum ("ciao vies", "kukukas") se i dalje baca.

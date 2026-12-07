@@ -171,5 +171,13 @@ class Parser(unittest.TestCase):
         self.assertIsNone(A.folder_path("service"))
 
 
+class AudioSwitch(unittest.TestCase):
+    def test_subwoofer_output_never_moved(self):
+        j = '[{"index": 46, "properties": {"node.name": "subwoofer_output"}},' \
+            ' {"index": 213, "properties": {"application.name": "Spotify"}}]'
+        self.assertEqual(A.streams_to_move(j), ["213"])
+        self.assertEqual(A.streams_to_move(""), [])
+
+
 if __name__ == "__main__":
     unittest.main()
