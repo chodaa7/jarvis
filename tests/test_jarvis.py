@@ -179,5 +179,46 @@ class AudioSwitch(unittest.TestCase):
         self.assertEqual(A.streams_to_move(""), [])
 
 
+class Hyprland(unittest.TestCase):
+    """Window Calls (GNOME) zamenjen hyprctl-om; hyprctl se ne pokreće, samo se gleda šta bi mu se poslalo."""
+
+    def setUp(self):
+        import json
+        from types import SimpleNamespace as NS
+        self.sent = []
+        clients = [{"address": "0xa", "mapped": True, "class": "brave-browser", "initialClass": "brave-browser",
+                    "title": "x", "focusHistoryID": 1, "workspace": {"id": -98, "name": "special:minimized"}},
+                   {"address": "0xb", "mapped": True, "class": "kitty", "initialClass": "kitty",
+                    "title": "y", "focusHistoryID": 0, "workspace": {"id": 3, "name": "3"}}]
+        out = {"clients": clients, "monitors": [{"activeWorkspace": {"id": 3}}], "activeworkspace": {"id": 3}}
+
+        def fake_run(cmd, timeout=5, **kw):
+            if cmd[:2] == ["hyprctl", "-j"]:
+                return NS(returncode=0, stdout=json.dumps(out[cmd[2]]))
+            self.sent.append(cmd[2])
+            return NS(returncode=0, stdout="ok\n" * (cmd[2].count(";") + 1))
+        self._run, A.run = A.run, fake_run
+        A._hypr_on[:] = [True]
+
+    def tearDown(self):
+        A.run = self._run
+        A._hypr_on.clear()
+
+    def test_windows_and_actions(self):
+        ws = A.list_windows()
+        self.assertEqual(A.focused_window(ws)["id"], "0xb")
+        self.assertEqual([w["id"] for w in A._normal_windows(ws)], ["0xb"])  # minimizovani se ne broji
+        A._wc("Activate", "0xa")  # minimizovan -> vrati na trenutni radni prostor pa fokus
+        self.assertEqual(self.sent[-1], "dispatch movetoworkspacesilent 3,address:0xa ; dispatch focuswindow address:0xa")
+        self.assertEqual(A.minimize("all"), "Minimized everything")
+        self.assertEqual(self.sent[-1], "dispatch movetoworkspacesilent special:minimized,address:0xb")
+        A.press("super+shift+right")
+        self.assertEqual(self.sent[-1], "dispatch movewindow mon:r")
+
+    def test_failed_dispatch_is_none(self):
+        A.run = lambda cmd, timeout=5, **kw: __import__("types").SimpleNamespace(returncode=0, stdout="Invalid dispatcher")
+        self.assertIsNone(A.hypr_dispatch("nope"))
+
+
 if __name__ == "__main__":
     unittest.main()

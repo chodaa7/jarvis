@@ -243,8 +243,22 @@ def _ydotool(args: list) -> bool:
     return False
 
 
+# GNOME prečice koje Jarvis koristi -> ista radnja u Hyprland-u (tamo su ti tasteri vezani za druge stvari)
+HYPR_KEYS = {
+    "super+shift+left": "movewindow mon:l", "super+shift+right": "movewindow mon:r",
+    "super+left": "movewindow l", "super+right": "movewindow r",
+    "super+pagedown": "workspace +1", "super+pageup": "workspace -1",
+    "super+shift+pagedown": "movetoworkspace +1", "super+shift+pageup": "movetoworkspace -1",
+    "super+up": "fullscreen 1 set", "super+down": "fullscreen 1 unset",
+    "super+h": "movetoworkspacesilent special:minimized", "alt+f4": "killactive",
+    "alt+tab": "focuscurrentorlast", "super": "exec wofi --show drun",
+}
+
+
 def press(combo: str) -> bool:
     """press('ctrl+shift+t') -> pritisne i pusti kombinaciju."""
+    if combo.lower() in HYPR_KEYS and hypr():
+        return hypr_dispatch(HYPR_KEYS[combo.lower()]) is not None
     codes = [KEYCODES[k] for k in combo.lower().split("+")]
     seq = [f"{c}:1" for c in codes] + [f"{c}:0" for c in reversed(codes)]
     return _ydotool(["key", *seq])
@@ -520,13 +534,71 @@ _WC = ["--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell/Extension
 _WC_IFACE = "org.gnome.Shell.Extensions.Windows"
 
 
+_hypr_on: list = []
+
+
+def hypr() -> bool:
+    """Hyprland sesija? (jednom proveri; stari HYPRLAND_INSTANCE_SIGNATURE iz systemd env-a ne sme da prevari)"""
+    if not _hypr_on:
+        r = run(["hyprctl", "-j", "activeworkspace"], timeout=2) if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else None
+        _hypr_on.append(bool(r and r.returncode == 0 and r.stdout.lstrip().startswith("{")))
+    return _hypr_on[0]
+
+
+def hypr_dispatch(*cmds: str):
+    """hyprctl --batch; vraća CompletedProcess samo ako je svaka komanda prošla ('ok')."""
+    r = run(["hyprctl", "--batch", " ; ".join("dispatch " + c for c in cmds)], timeout=2)
+    return r if (r and r.returncode == 0 and r.stdout.split() and all(x == "ok" for x in r.stdout.split())) else None
+
+
+def _hypr_json(what: str):
+    r = run(["hyprctl", "-j", what], timeout=2)
+    try:
+        return json.loads(r.stdout) if r and r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def _hypr_windows() -> Optional[list]:
+    """hyprctl clients u istom obliku kao Window Calls List (id, wm_class, title, focus...)."""
+    clients, mons = _hypr_json("clients"), _hypr_json("monitors")
+    if clients is None:
+        return None
+    active = {m["activeWorkspace"]["id"] for m in mons or []}
+    return [{"id": c["address"], "wm_class": c.get("class", ""), "wm_class_instance": c.get("initialClass", ""),
+             "title": c.get("title", ""), "focus": c.get("focusHistoryID") == 0, "window_type": 0,
+             "in_current_workspace": c["workspace"]["id"] in active, "workspace": c["workspace"].get("name", "")}
+            for c in clients if c.get("mapped")]
+
+
+def _hypr_wc(method: str, wid: str, *_):
+    a = f"address:{wid}"
+    if method == "Activate":
+        w = next((w for w in _hypr_windows() or [] if w["id"] == wid), None)
+        if w and w["workspace"].startswith("special:"):  # minimizovan -> vrati ga na trenutni radni prostor
+            ws = (_hypr_json("activeworkspace") or {}).get("id", 1)
+            return hypr_dispatch(f"movetoworkspacesilent {ws},{a}", f"focuswindow {a}")
+        return hypr_dispatch(f"focuswindow {a}")
+    if method == "Minimize":  # isto kao Super+N u keybinds.conf
+        return hypr_dispatch(f"movetoworkspacesilent special:minimized,{a}")
+    if method == "Close":
+        return hypr_dispatch(f"closewindow {a}")
+    if method in ("Maximize", "Unmaximize"):
+        return hypr_dispatch(f"focuswindow {a}", f"fullscreen 1 {'set' if method == 'Maximize' else 'unset'}")
+    return None
+
+
 def _wc(method: str, *args):
+    if hypr():
+        return _hypr_wc(method, *args)
     r = run(["gdbus", "call", "--session", *_WC, "--method", f"{_WC_IFACE}.{method}", *map(str, args)], timeout=2)
     return r if (r and r.returncode == 0) else None
 
 
 def list_windows() -> Optional[list]:
     """Lista prozora, ili None ako ekstenzija ne radi."""
+    if hypr():
+        return _hypr_windows()
     r = _wc("List")
     if not r:
         return None
@@ -1355,6 +1427,10 @@ def take_screenshot() -> str:
     path = os.path.join(folder, f"jarvis_{datetime.now():%Y%m%d_%H%M%S}.png")
     if shutil.which("gnome-screenshot"):
         r = run(["gnome-screenshot", "-f", path], timeout=10)
+        if r and r.returncode == 0:
+            return "Screenshot saved"
+    if hypr() and shutil.which("grim"):
+        r = run(["grim", path], timeout=10)
         if r and r.returncode == 0:
             return "Screenshot saved"
     press("print")  # GNOME screenshot UI
@@ -2508,7 +2584,9 @@ SETTINGS_PANELS = {
 
 
 def open_settings(panel: str) -> str:
-    spawn(["gnome-control-center", SETTINGS_PANELS.get(panel, panel)])
+    p = SETTINGS_PANELS.get(panel, panel)
+    # van GNOME-a gnome-control-center neće da se pokrene bez ovoga
+    spawn(f"XDG_CURRENT_DESKTOP=GNOME gnome-control-center {shlex.quote(p)}" if hypr() else ["gnome-control-center", p])
     return f"Opening {panel} settings"
 
 
@@ -2527,6 +2605,10 @@ def dark_mode(on: bool) -> str:
 
 
 def night_light(on: bool) -> str:
+    if hypr():  # nema GNOME settings daemon-a -> Hyprland screen shader (topli tonovi)
+        shader = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nightlight.glsl")
+        run(["hyprctl", "keyword", "decoration:screen_shader", shader if on else "[[EMPTY]]"])
+        return f"Night light {'on' if on else 'off'}"
     _gset("org.gnome.settings-daemon.plugins.color", "night-light-enabled", "true" if on else "false")
     return f"Night light {'on' if on else 'off'}"
 
@@ -2603,6 +2685,9 @@ def brightness(mode: str, val: int = 15) -> str:
 
 
 def do_not_disturb(on: bool) -> str:
+    if hypr() and shutil.which("swaync-client"):  # u Hyprland-u obaveštenja prikazuje swaync, ne GNOME
+        run(["swaync-client", "-dn" if on else "-df"])
+        return f"Do not disturb {'on' if on else 'off'}"
     _gset("org.gnome.desktop.notifications", "show-banners", "false" if on else "true")
     return f"Do not disturb {'on' if on else 'off'}"
 
@@ -2762,7 +2847,7 @@ def plan_extra(s: str, n: str, ctx: Optional[str]) -> Optional["Action"]:
     if re.fullmatch(r"(?:suspend|sleep|hibernate)\s+(?:the\s+)?(?:computer|pc|system)|suspend", s):
         return Action("", lambda: ask_confirm("suspend the computer", lambda: run(["systemctl", "suspend"]) and None))
     if re.fullmatch(r"(?:log ?out|sign out)", s):
-        return Action("", lambda: ask_confirm("log out", lambda: run(["gnome-session-quit", "--logout", "--no-prompt"]) and None))
+        return Action("", lambda: ask_confirm("log out", lambda: (hypr_dispatch("exit") if hypr() else run(["gnome-session-quit", "--logout", "--no-prompt"])) and None))
     if re.fullmatch(r"empty (?:the\s+)?(?:trash|recycle bin)", s):
         return Action("", lambda: ask_confirm("empty the trash", lambda: run(["gio", "trash", "--empty"]) and "Trash emptied"))
 

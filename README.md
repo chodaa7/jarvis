@@ -1,6 +1,6 @@
 # Jarvis
 
-Lokalni glasovni asistent (na engleskom) za Ubuntu sa GNOME-om na Wayland-u. Ništa ne ide u cloud: sluh, mozak i glas rade na tvom računaru.
+Lokalni glasovni asistent (na engleskom) za Ubuntu na Wayland-u, u GNOME-u ili Hyprland-u. Ništa ne ide u cloud: sluh, mozak i glas rade na tvom računaru.
 
 ```
 mikrofon ─▶ faster-whisper (small.en) ─▶ brzi regex parser ──▶ akcija (ydotool, gdbus, playerctl, pactl...)
@@ -36,7 +36,7 @@ Može više komandi u jednoj rečenici: "open brave, play lofi on youtube and tu
 
 ## Instalacija
 
-Potrebno: Ubuntu (GNOME, Wayland), Python 3, [Ollama](https://ollama.com), [Piper](https://github.com/rhasspy/piper) sa glasom `en_US-lessac-medium`, `ydotool`, `playerctl`, `pactl`, `wl-copy`, GNOME ekstenzija **Window Calls**. Opciono `ddcutil` (osvetljenje monitora) i `ptyxis` (terminal).
+Potrebno: Ubuntu (GNOME, Wayland), Python 3, [Ollama](https://ollama.com), [Piper](https://github.com/rhasspy/piper) sa glasom `en_US-lessac-medium`, `ydotool`, `playerctl`, `pactl`, `wl-copy`, u GNOME-u ekstenzija **Window Calls** (u Hyprland-u ide preko `hyprctl`, plus `grim` za screenshot i `swaync` za do not disturb). Opciono `ddcutil` (osvetljenje monitora) i `ptyxis` (terminal).
 
 ```bash
 cd $HOME && git clone https://github.com/chodaa7/jarvis.git && cd jarvis
@@ -132,6 +132,8 @@ cd $HOME/jarvis && venv/bin/python -m unittest -v tests.test_jarvis
 
 Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, prepoznavanje imena, Whisper filter i parser.
 
+U Hyprland-u autostart ide preko `exec-once = systemd-run --user --collect $HOME/jarvis/start_jarvis.sh` u Hyprland konfiguraciji (Hyprland ne pokreće `.config/autostart`).
+
 ## Fajlovi
 
 | Fajl | Šta je |
@@ -139,6 +141,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 | `assistant.py` | ceo Jarvis |
 | `Modelfile.ai3` | sistemski prompt za `jarvis-ai3` (Qwen3 8B) |
 | `Modelfile` | stari `jarvis-ai2` (rezerva) |
+| `nightlight.glsl` | "night light" u Hyprland-u (screen shader) |
 | `start_jarvis.sh` | autostart skripta (piše u `jarvis.log`) |
 | `tests/test_jarvis.py` | testovi |
 | `app/` | iOS, Apple Watch i Android delovi |
@@ -147,6 +150,7 @@ Testovi ne koriste mikrofon i ništa ne izvršavaju. Proveravaju shell filter, p
 
 ## Izmene
 
+- **Hyprland:** prozori (open/focus, minimize, maximize, close, monitori, radni prostori) idu preko `hyprctl` umesto GNOME Window Calls. Minimize šalje prozor u `special:minimized`, kao Super+N. Screenshot preko `grim`, night light preko screen shader-a, do not disturb preko `swaync`, podešavanja preko `gnome-control-center`, log out preko `hyprctl dispatch exit`. U GNOME-u je sve isto kao pre.
 - **Zvučnici + sub ostaju na zvučnicima:** "switch to headphones" je selio i izlaz bas filtera na slušalice, pa je posle i "Zvučnici + Subwoofer" svirao na slušalicama. Sada se taj izlaz nikad ne pomera, a "switch to speakers" bira "Zvučnici + Subwoofer".
 - **Pause dok muzika svira:** dok nešto svira, Jarvis je ignorisao sve bez "Jarvis", pa i "pause". Sada kontrola muzike i zvuka radi i bez imena.
 - **Restart preko systemd-a:** Jarvis restartovan iz terminala u Claude aplikaciji nasledi njen AppArmor profil, pa mu Spotify (snap) tiho odbija pause/play. `systemd-run --user` ga pokreće čistog, kao autostart.
