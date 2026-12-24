@@ -162,6 +162,7 @@ U Hyprland-u autostart ide preko `exec-once = systemd-run --user --collect $HOME
 
 ## Izmene
 
+- **Aplikacija pre sajta:** ako je instalirana aplikacija istog imena, "open instagram" otvara nju, a "open instagram on firefox" i dalje sajt.
 - **Aplikacije ostaju otvorene:** ono što Jarvis otvori više se ne gasi kad se on restartuje (i na Ctrl+Win+J). Svaka aplikacija dobija svoj systemd scope.
 - **Rustify:** sve Spotify komande (play, pause, next, seek, shuffle, repeat, pretraga, prozor) rade na Rustify-ju kad je instaliran.
 - **Ne gasi se kad zvuk padne pri paljenju:** ako se PipeWire sruši dok se Jarvis pokreće, ponovno otvaranje mikrofona je i samo pucalo i Jarvis se gasio. Sada nastavlja da pokušava, a `start_jarvis.sh` ga posle greške pokrene ponovo.

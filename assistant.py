@@ -3406,6 +3406,8 @@ def plan_open_site(name: str, ctx: Optional[str]) -> Optional["Action"]:
     if not url:
         return None
     browser = _browser_from_ctx(browser, ctx)
+    if not browser and not mode and any(e["name_norm"] == _norm(rest) for e in desktop_index()):
+        return None  # instalirana aplikacija istog imena ima prednost nad sajtom
     b = browser or DEFAULT_BROWSER
     meta = {}
     if rest in ("youtube",):

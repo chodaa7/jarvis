@@ -207,6 +207,15 @@ class Spawn(unittest.TestCase):
         self.assertFalse(A.spawn(["nema-ovog-programa-xyz"]))
 
 
+class InstalledAppBeatsSite(unittest.TestCase):
+    def test_instagram(self):
+        app = {"id": "instagram", "path": "", "name": "Instagram", "name_norm": "instagram", "exec": "x", "wmclass": ""}
+        for index, text, site in (([app], "open instagram", False), ([app], "open instagram on firefox", True),
+                                  ([], "open instagram", True)):
+            with mock.patch.object(A, "desktop_index", return_value=index), mock.patch.dict(A.APPS):
+                self.assertEqual("open_url" in plan(text)[0][0], site, (len(index), text))
+
+
 class Rustify(unittest.TestCase):
     def test_name_means_spotify(self):
         for t in ["pause rustify", "Pause Rusty-fy.", "pause rust if I", "pause rastify."]:
