@@ -193,6 +193,20 @@ class AudioSwitch(unittest.TestCase):
         self.assertEqual(A.streams_to_move(""), [])
 
 
+class Spawn(unittest.TestCase):
+    def test_apps_get_own_scope(self):
+        with mock.patch.object(A.subprocess, "Popen") as popen, mock.patch.object(A.shutil, "which", return_value="x"):
+            A.spawn(["firefox", "a b"])
+            A.spawn("X=1 app 'a b'")
+        got = [c.args[0] for c in popen.call_args_list]
+        for g in got:
+            self.assertEqual(g[:3], ["systemd-run", "--user", "--scope"])
+        self.assertEqual([g[g.index("--") + 1:] for g in got], [["firefox", "a b"], ["/bin/sh", "-c", "X=1 app 'a b'"]])
+
+    def test_missing_program_reports_failure(self):
+        self.assertFalse(A.spawn(["nema-ovog-programa-xyz"]))
+
+
 class Rustify(unittest.TestCase):
     def test_name_means_spotify(self):
         for t in ["pause rustify", "Pause Rusty-fy.", "pause rust if I", "pause rastify."]:

@@ -159,7 +159,11 @@ def run(cmd, timeout=5, **kw):
 def spawn(cmd) -> bool:
     """Pokreni proces u pozadini (odvojen od Jarvisa)."""
     try:
-        subprocess.Popen(cmd, shell=isinstance(cmd, str), stdout=DEVNULL, stderr=DEVNULL, start_new_session=True)
+        args = ["/bin/sh", "-c", cmd] if isinstance(cmd, str) else list(cmd)
+        # svoj scope: inače systemd pri restartu Jarvisa ugasi i sve aplikacije koje je on otvorio
+        if shutil.which("systemd-run") and shutil.which(args[0]):
+            args = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--"] + args
+        subprocess.Popen(args, stdout=DEVNULL, stderr=DEVNULL, start_new_session=True)
         return True
     except Exception as e:
         print(f" [SPAWN ERR]: {e}")
