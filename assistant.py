@@ -287,6 +287,13 @@ APPS = {
 }
 BROWSERS = ("firefox", "brave")
 
+# Rustify (nezavisni Spotify klijent): ako je instaliran, sve komande za "spotify" idu njemu
+RUSTIFY = shutil.which("Rustify") is not None
+if RUSTIFY:
+    APPS["spotify"] = {"names": ["spotify", "rustify"], "proc": r"(^|/)rustify( |$)", "launch": ["Rustify"], "win": ["rustify"]}
+MUSIC_PLAYER = "rustify" if RUSTIFY else "spotify"  # ime na MPRIS-u
+RUSTIFY_PREFS = os.path.expanduser("~/.local/share/rustify/prefs.json")
+
 WEBSITES = {
     "youtube": "https://www.youtube.com",
     "gmail": "https://mail.google.com",
@@ -612,7 +619,8 @@ def list_windows() -> Optional[list]:
 
 
 def _wm(w: dict) -> str:
-    return f"{w.get('wm_class', '')} {w.get('wm_class_instance', '')}".lower()
+    wm = f"{w.get('wm_class') or ''} {w.get('wm_class_instance') or ''}".lower()
+    return wm if wm.strip() else str(w.get("title") or "").lower()  # Rustify nema klasu, samo naslov
 
 
 def find_windows(key: str, wins: Optional[list] = None) -> Optional[list]:
@@ -857,23 +865,100 @@ def set_volume(arg: str) -> None:
 # =====================================================================
 # MEDIJI
 # =====================================================================
+def player_cmd(player: str, act: str):
+    """playerctl komanda. Rustify posle pokretanja ima status Stopped i tada ignoriše Play, radi samo PlayPause."""
+    if act == "play" and player == "rustify":
+        if get_player_status(player) == "playing":
+            return
+        act = "play-pause"
+    run(["playerctl", "-p", player, act])
+
+
+def start_music_app() -> bool:
+    """Pokreni Spotify/Rustify ako ne radi i sačekaj da se javi na MPRIS-u."""
+    if not is_running(APPS["spotify"]["proc"]):
+        launch_app("spotify")
+    return wait_music_app()
+
+
+def wait_music_app() -> bool:
+    for _ in range(100):
+        # Rustify se javi odmah, ali pesmu učita malo kasnije
+        if MUSIC_PLAYER in get_matched_players("spotify"):
+            r = run(["playerctl", "-p", MUSIC_PLAYER, "metadata", "mpris:trackid"])
+            if r and r.returncode == 0 and r.stdout.strip():
+                return True
+        time.sleep(0.1)
+    return False
+
+
 def control_spotify(action: str):
     global last_paused_player
     act = action.lower()
-    if act in ("play", "resume"):
-        method = "Play"
-    elif act == "next":
-        method = "Next"
-    elif act == "previous":
-        method = "Previous"
-    else:
-        method = "Pause"
-        last_paused_player = "spotify"
+    if act not in ("play", "next", "previous"):
+        act = "pause"
+        last_paused_player = MUSIC_PLAYER
+    elif act == "play":
+        start_music_app()
+    player_cmd(MUSIC_PLAYER, act)
 
-    subprocess.run([
-        "dbus-send", "--print-reply", "--dest=org.mpris.MediaPlayer2.spotify",
-        "/org/mpris/MediaPlayer2", f"org.mpris.MediaPlayer2.Player.{method}",
-    ], stdout=DEVNULL, stderr=DEVNULL)
+
+def rustify_play(track_id: str) -> bool:
+    """Rustify nema OpenUri, ali pri pokretanju vraća poslednju pesmu iz prefs.json. Zato upišemo pesmu i
+    ponovo ga otvorimo (oko 1 s), na istom radnom prostoru.
+    shortcut: gubi se red pesama; kad Rustify dobije MPRIS OpenUri, koristi njega."""
+    win = (find_windows("spotify") or [{}])[0]
+    run(["pkill", "-x", "Rustify"])
+    for _ in range(60):
+        if not is_running(APPS["spotify"]["proc"]):
+            break
+        time.sleep(0.05)
+    else:
+        print(" [RUSTIFY]: neće da se ugasi")
+        return False
+    try:
+        with open(RUSTIFY_PREFS) as f:
+            prefs = json.load(f)
+        prefs.update(last_track_uri=f"spotify:track:{track_id}", last_context_uri="", last_context_label="Jarvis",
+                     last_position_ms=0)
+        with open(RUSTIFY_PREFS + ".jarvis", "w") as f:
+            json.dump(prefs, f)
+        os.replace(RUSTIFY_PREFS + ".jarvis", RUSTIFY_PREFS)
+    except (OSError, ValueError) as e:
+        print(f" [RUSTIFY PREFS ERR]: {e}")
+        launch_app("spotify")
+        return False
+    if not (hypr() and win and hypr_dispatch(f"exec [workspace {win['workspace']} silent] Rustify")):
+        launch_app("spotify")
+    if not wait_music_app():
+        return False
+    player_cmd("rustify", "play")
+    return True
+
+
+def search_music_app(q: str) -> Optional[str]:
+    """Otvori pretragu u Spotify-ju/Rustify-ju."""
+    if not RUSTIFY:
+        spotify_open_uri("spotify:search:" + urllib.parse.quote(q))
+        return None
+    if _remote_typing_blocked():  # Rustify pretraga ide preko tastature
+        return "Searching in Rustify doesn't work from the phone."
+    start_music_app()
+    focus_window("spotify")
+    time.sleep(0.4)
+    if app_from_window(focused_window()) != "spotify":  # ne kucaj u tuđi prozor
+        return "I couldn't open the Rustify window"
+    press("ctrl+k")
+    time.sleep(0.2)
+    press("ctrl+a")
+    type_text(q)
+    press("enter")
+    return None
+
+
+def spotify_open_uri(uri: str):
+    run(["dbus-send", "--print-reply", "--dest=org.mpris.MediaPlayer2.spotify", "/org/mpris/MediaPlayer2",
+         "org.mpris.MediaPlayer2.Player.OpenUri", f"string:{uri}"])
 
 
 def get_matched_players(target: str) -> list:
@@ -881,7 +966,7 @@ def get_matched_players(target: str) -> list:
     players = [p.strip() for p in (res.stdout if res else "").splitlines() if p.strip()]
     t = (target or "any").lower()
     if t == "spotify":
-        return [p for p in players if "spotify" in p.lower()]
+        return [p for p in players if MUSIC_PLAYER in p.lower()]
     if t in ("firefox", "youtube"):
         return [p for p in players if "firefox" in p.lower() or "mozilla" in p.lower()]
     if t == "brave":
@@ -932,7 +1017,7 @@ def control_media(target: str, action: str):
         else:
             chosen = matched[-1]
         print(f" [NASTAVLJAM]: {chosen}")
-        run(["playerctl", "-p", chosen, "play"])
+        player_cmd(chosen, "play")
         return
 
     target_p = last_paused_player if (last_paused_player and last_paused_player in matched) else matched[-1]
@@ -1047,6 +1132,43 @@ def _spotify_token() -> Optional[str]:
         return None
 
 
+def _best_track(items: list, song: str, artist: str) -> dict:
+    ns, na = _normalize_title(song), _normalize_title(artist)
+
+    def score(it):
+        name = _normalize_title(it.get("name", ""))
+        arts = " ".join(_normalize_title(a.get("name", "")) for a in it.get("artists", []))
+        sc = 10 if name == ns else (6 if ns and ns in name else 0)
+        sc += 5 if na and na in arts else 0
+        sc -= 3 if ("remix" in name and "remix" not in ns) else 0
+        sc -= 3 if ("acoustic" in name and "acoustic" not in ns) else 0
+        return sc + it.get("popularity", 0) / 100
+    return max(items, key=score)
+
+
+def rustify_search(song: str, artist: str) -> Optional[str]:
+    """Spotify pretraga preko rustify-cli (koristi prijavu iz Rustify-ja; Jarvis ne vidi token)."""
+    if not (RUSTIFY and shutil.which("rustify-cli")):
+        return None
+    variables = {"searchTerm": f"{song} {artist}".strip(), "offset": 0, "limit": 10, "numberOfTopResults": 5}
+    variables.update(dict.fromkeys(("includeAudiobooks", "includeArtistHasConcertsField", "includePreReleases",
+                                    "includeAlbumPreReleases", "includeAuthors", "includeEpisodeContentRatingsV2"), False))
+    r = run(["rustify-cli", "query", "searchDesktop", json.dumps(variables)], timeout=6)
+    try:
+        items = [{"id": d["uri"].split(":")[-1], "name": d["name"],
+                  "artists": [a["profile"] for a in d["artists"]["items"]]}
+                 for d in (i["item"]["data"] for i in json.loads(r.stdout)["data"]["searchV2"]["tracksV2"]["items"])
+                 if str(d.get("uri", "")).startswith("spotify:track:")]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        print(" [RUSTIFY PRETRAGA]: nije uspela, tražim na drugi način")
+        return None
+    if not items:
+        return None
+    best = _best_track(items, song, artist)
+    print(f" [RUSTIFY PRETRAGA]: {best['name']} - {', '.join(a['name'] for a in best['artists'])}")
+    return best["id"]
+
+
 def spotify_api_search(song: str, artist: str) -> Optional[str]:
     tok = _spotify_token()
     if not tok:
@@ -1063,18 +1185,7 @@ def spotify_api_search(song: str, artist: str) -> Optional[str]:
             return None
         if not items:
             continue
-        ns, na = _normalize_title(song), _normalize_title(artist)
-
-        def score(it):
-            name = _normalize_title(it.get("name", ""))
-            arts = " ".join(_normalize_title(a.get("name", "")) for a in it.get("artists", []))
-            sc = 0
-            sc += 10 if name == ns else (6 if ns and ns in name else 0)
-            sc += 5 if na and na in arts else 0
-            sc -= 3 if ("remix" in name and "remix" not in ns) else 0
-            sc -= 3 if ("acoustic" in name and "acoustic" not in ns) else 0
-            return sc + it.get("popularity", 0) / 100
-        best = max(items, key=score)
+        best = _best_track(items, song, artist)
         print(f" [SPOTIFY API]: {best.get('name')} - {', '.join(a['name'] for a in best.get('artists', []))}")
         return best["id"]
     return None
@@ -1240,6 +1351,10 @@ def find_spotify_track_id(query: str) -> Optional[str]:
     if clean_q.lower() in cache:
         return cache[clean_q.lower()]
 
+    tid = rustify_search(song_part, artist_part)
+    if tid:
+        return tid
+
     # DDG (sa onim što si rekao) i Deezer (ispravka naziva) idu ISTOVREMENO
     f_ddg = _pool.submit(ddg_spotify_track, song_part, artist_part)
     f_dz = _pool.submit(deezer_to_spotify, song_part, artist_part)
@@ -1274,32 +1389,20 @@ def play_spotify_track(query: str) -> Optional[str]:
         query = f"{fuzzy_music(song)} | {fuzzy_music(artist)}"
     else:
         query = fuzzy_music(query)
-    if not is_running("spotify"):
-        launch_app("spotify")
-        # čekaj da se Spotify prijavi na D-Bus (umesto fiksnih 3.5s)
-        for _ in range(40):
-            time.sleep(0.25)
-            if get_matched_players("spotify"):
-                time.sleep(0.8)
-                break
+    if not RUSTIFY:  # Rustify se ionako otvara ponovo, sa pesmom
+        start_music_app()
 
     track_id = find_spotify_track_id(query)
     clean_q = " ".join(p.strip() for p in query.split("|") if p.strip())
-    reply = None
     if track_id:
-        uri = f"spotify:track:{track_id}"
-        print(f" [SPOTIFY -> DIRECT TRACK]: {uri}")
-    else:
-        clean_q = _last_exact[0] or clean_q
-        uri = f"spotify:search:{urllib.parse.quote(clean_q)}"
-        print(f" [SPOTIFY -> SEARCH]: {uri}")
-        reply = f"Opened {clean_q} in Spotify"
-
-    subprocess.run([
-        "dbus-send", "--print-reply", "--dest=org.mpris.MediaPlayer2.spotify",
-        "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player.OpenUri", f"string:{uri}",
-    ], stdout=DEVNULL, stderr=DEVNULL)
-    return reply
+        print(f" [SPOTIFY -> DIRECT TRACK]: {track_id} ({MUSIC_PLAYER})")
+        if RUSTIFY:
+            return None if rustify_play(track_id) else "Sorry, Rustify didn't start the song"
+        spotify_open_uri(f"spotify:track:{track_id}")
+        return None
+    clean_q = _last_exact[0] or clean_q
+    print(f" [SPOTIFY -> SEARCH]: {clean_q}")
+    return search_music_app(clean_q) or f"Opened {clean_q} in Spotify"
 
 
 _YT_HEADERS = {
@@ -3095,6 +3198,7 @@ def plan_extra(s: str, n: str, ctx: Optional[str]) -> Optional["Action"]:
 ASR_FIXES = [
     (r"\bfire\s+fox\b", "firefox"),
     (r"\bspot\s?if(?:y|ie|i)\b|\bspotty\b", "spotify"),
+    (r"\br[ua]st(?:y|i)?[\s-]?if\s?(?:y|ie|i)\b|\br[ua]st[iy][\s-]?f(?:y|i|ied?)\b", "spotify"),  # Rustify = Spotify klijent
     (r"\byou\s+tube\b", "youtube"),
     (r"\b(?:viper|vibe?r|wiber|vyber)\b", "viber"),
     (r"\bfull\s*-?\s*screen\b", "fullscreen"),
@@ -3326,10 +3430,7 @@ def plan_search(text: str, ctx: Optional[str], force_google: bool = False) -> Op
     if not q:
         return None
     if site == "spotify":
-        uri = "spotify:search:" + urllib.parse.quote(q)
-        return Action(f"Searching {q} on Spotify", lambda uri=uri: run([
-            "dbus-send", "--print-reply", "--dest=org.mpris.MediaPlayer2.spotify", "/org/mpris/MediaPlayer2",
-            "org.mpris.MediaPlayer2.Player.OpenUri", f"string:{uri}"]) and None, "spotify")
+        return Action(f"Searching {q} on Spotify", lambda q=q: search_music_app(q), "spotify")
     b = browser or DEFAULT_BROWSER
     if site == "youtube":
         _plan_ctx["site"] = "youtube"

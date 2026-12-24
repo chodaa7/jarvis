@@ -14,7 +14,7 @@ mikrofon ─▶ faster-whisper (small.en) ─▶ brzi regex parser ──▶ akc
 | Oblast | Primeri |
 |---|---|
 | Aplikacije i prozori | "open firefox", "close discord", "minimize spotify", "focus brave and fullscreen" |
-| Muzika i video | "pause", "next song", "play Jala Brat", "skip thirty seconds", "open youtube and play lofi" |
+| Muzika i video | "pause", "next song", "play Jala Brat", "skip thirty seconds", "search daft punk on spotify", "open youtube and play lofi" |
 | Zvuk | "volume 30", "volume up up up" |
 | Svetlo u sobi | "lights on", "turn off the lights" (preko [svetlo](https://github.com/chodaa7/svetlo) prekidača) |
 | Sistem | "turn off bluetooth", "make the screen darker", "brightness 40", "dark mode", "night light" |
@@ -23,6 +23,11 @@ mikrofon ─▶ faster-whisper (small.en) ─▶ brzi regex parser ──▶ akc
 | Pitanja | "Jarvis, what is the capital of France?" (odgovara lokalni AI) |
 
 Može više komandi u jednoj rečenici: "open brave, play lofi on youtube and turn the volume to 30".
+
+### Spotify i Rustify
+Ako je instaliran [Rustify](https://github.com/Davidonchik/rustify), sve komande za Spotify idu njemu ("spotify" i "rustify" znače isto). Bez njega sve ide zvaničnom Spotify-ju. Pesma se traži preko `rustify-cli`, sa prijavom iz Rustify-ja.
+- Rustify nema način da mu se spolja zada pesma, pa ga "play X on spotify" zatvori i ponovo otvori na toj pesmi (oko 1 s). Red pesama se pritom gubi.
+- "search X on spotify" kuca u Rustify prozor, pa ne radi sa telefona.
 
 ### Učenje
 - "when I say 'movie time', open brave and volume 40": pravi tvoju komandu (`custom_commands.json`). Tako se prave i lične prečice, na primer školski sajt: "when I say 'school', go to www.moja-skola.rs on firefox".
@@ -157,6 +162,7 @@ U Hyprland-u autostart ide preko `exec-once = systemd-run --user --collect $HOME
 
 ## Izmene
 
+- **Rustify:** sve Spotify komande (play, pause, next, seek, shuffle, repeat, pretraga, prozor) rade na Rustify-ju kad je instaliran.
 - **Ne gasi se kad zvuk padne pri paljenju:** ako se PipeWire sruši dok se Jarvis pokreće, ponovno otvaranje mikrofona je i samo pucalo i Jarvis se gasio. Sada nastavlja da pokušava, a `start_jarvis.sh` ga posle greške pokrene ponovo.
 - **Ctrl+Win+J popravlja Jarvisa:** digne zvuk i bas filter ako su pali i ponovo pokrene Jarvisa.
 - **Hyprland:** prozori (open/focus, minimize, maximize, close, monitori, radni prostori) idu preko `hyprctl` umesto GNOME Window Calls. Minimize šalje prozor u `special:minimized`, kao Super+N. Screenshot preko `grim`, night light preko screen shader-a, do not disturb preko `swaync`, podešavanja preko `gnome-control-center`, log out preko `hyprctl dispatch exit`. U GNOME-u je sve isto kao pre.

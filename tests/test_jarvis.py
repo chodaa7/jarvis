@@ -1,9 +1,12 @@
 """Brzi testovi bez mikrofona i bez izvršavanja komandi.  Pokretanje:
     cd $HOME/jarvis && venv/bin/python -m unittest -v tests.test_jarvis
 """
+import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.argv = sys.argv[:1]
@@ -188,6 +191,56 @@ class AudioSwitch(unittest.TestCase):
             ' {"index": 213, "properties": {"application.name": "Spotify"}}]'
         self.assertEqual(A.streams_to_move(j), ["213"])
         self.assertEqual(A.streams_to_move(""), [])
+
+
+class Rustify(unittest.TestCase):
+    def test_name_means_spotify(self):
+        for t in ["pause rustify", "Pause Rusty-fy.", "pause rust if I", "pause rastify."]:
+            self.assertEqual(A.normalize(t), "pause spotify", t)
+
+    def test_window_without_class(self):
+        w = {"id": "1", "wm_class": "", "wm_class_instance": "", "title": "Rustify"}
+        tab = {"id": "2", "wm_class": "brave-browser", "title": "Rustify - Brave"}
+        with mock.patch.dict(A.APPS, {"spotify": {"win": ["rustify"]}}):
+            self.assertEqual(A.find_windows("spotify", [tab, w]), [w])
+
+    def test_play_when_stopped(self):
+        """Rustify ignoriše Play dok je Stopped; PlayPause dok svira bi ga pauzirao."""
+        for status, want in (("stopped", ["play-pause"]), ("paused", ["play-pause"]), ("playing", [])):
+            with mock.patch.object(A, "get_player_status", return_value=status), mock.patch.object(A, "run") as run:
+                A.player_cmd("rustify", "play")
+            self.assertEqual([c.args[0][-1] for c in run.call_args_list], want, status)
+
+    def test_play_track_keeps_other_prefs(self):
+        with tempfile.TemporaryDirectory() as d:
+            prefs = os.path.join(d, "prefs.json")
+            with open(prefs, "w") as f:
+                json.dump({"volume": 0.8, "last_track_uri": "x", "last_position_ms": 9}, f)
+            with mock.patch.multiple(A, RUSTIFY_PREFS=prefs, run=mock.DEFAULT, is_running=lambda _: False,
+                                     find_windows=lambda _: [], launch_app=mock.DEFAULT, wait_music_app=lambda: True,
+                                     player_cmd=mock.DEFAULT) as m:
+                self.assertTrue(A.rustify_play("abc"))
+            m["player_cmd"].assert_called_once_with("rustify", "play")
+            with open(prefs) as f:
+                got = json.load(f)
+        self.assertEqual((got["volume"], got["last_track_uri"], got["last_position_ms"]), (0.8, "spotify:track:abc", 0))
+
+    def test_search_picks_named_artist(self):
+        def item(i, name, artist):
+            return {"item": {"data": {"uri": f"spotify:track:{i}", "name": name, "artists": {"items": [{"profile": {"name": artist}}]}}}}
+        out = {"data": {"searchV2": {"tracksV2": {"items": [item("a", "Pobratime (Remix)", "X"), item("b", "Pobratime", "Coby")]}}}}
+        with mock.patch.multiple(A, RUSTIFY=True, run=mock.DEFAULT), mock.patch.object(A.shutil, "which", return_value="x"):
+            A.run.return_value = mock.Mock(stdout=json.dumps(out))
+            self.assertEqual(A.rustify_search("pobratime", "coby"), "b")
+            A.run.return_value = None  # CLI pukao -> stari način pretrage
+            self.assertIsNone(A.rustify_search("pobratime", "coby"))
+
+    def test_search_never_types_into_other_window(self):
+        with mock.patch.multiple(A, RUSTIFY=True, start_music_app=mock.DEFAULT, focus_window=mock.DEFAULT,
+                                 focused_window=lambda: {"wm_class": "kitty"}, press=mock.DEFAULT,
+                                 type_text=mock.DEFAULT) as m, mock.patch.object(A.time, "sleep"):
+            A.search_music_app("lofi")
+        m["type_text"].assert_not_called()
 
 
 class Hyprland(unittest.TestCase):
