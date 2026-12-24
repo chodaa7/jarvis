@@ -64,6 +64,12 @@ pkill -f "[p]ython -u assistant.py"; sleep 1; systemd-run --user --collect $HOME
 
 Može da radi samo jedan Jarvis odjednom (lock).
 
+Ako se zaglavi: **Ctrl+Win+J** pokreće `popravi_jarvis.sh` (digne zvuk ako je pao i ponovo pokrene Jarvisa). U Hyprland-u se prečica dodaje u konfiguraciju:
+
+```
+bind = SUPER CTRL, J, exec, $HOME/jarvis/popravi_jarvis.sh
+```
+
 ## Podešavanja (vrh `assistant.py`)
 
 | Promenljiva | Podrazumevano | Značenje |
@@ -142,7 +148,8 @@ U Hyprland-u autostart ide preko `exec-once = systemd-run --user --collect $HOME
 | `Modelfile.ai3` | sistemski prompt za `jarvis-ai3` (Qwen3 8B) |
 | `Modelfile` | stari `jarvis-ai2` (rezerva) |
 | `nightlight.glsl` | "night light" u Hyprland-u (screen shader) |
-| `start_jarvis.sh` | autostart skripta (piše u `jarvis.log`) |
+| `start_jarvis.sh` | autostart skripta (piše u `jarvis.log`, posle greške pokušava ponovo) |
+| `popravi_jarvis.sh` | popravka na Ctrl+Win+J |
 | `tests/test_jarvis.py` | testovi |
 | `app/` | iOS, Apple Watch i Android delovi |
 | `system/` | autostart, ydotoold servis, skripta za podešavanje PC-ja |
@@ -150,6 +157,8 @@ U Hyprland-u autostart ide preko `exec-once = systemd-run --user --collect $HOME
 
 ## Izmene
 
+- **Ne gasi se kad zvuk padne pri paljenju:** ako se PipeWire sruši dok se Jarvis pokreće, ponovno otvaranje mikrofona je i samo pucalo i Jarvis se gasio. Sada nastavlja da pokušava, a `start_jarvis.sh` ga posle greške pokrene ponovo.
+- **Ctrl+Win+J popravlja Jarvisa:** digne zvuk i bas filter ako su pali i ponovo pokrene Jarvisa.
 - **Hyprland:** prozori (open/focus, minimize, maximize, close, monitori, radni prostori) idu preko `hyprctl` umesto GNOME Window Calls. Minimize šalje prozor u `special:minimized`, kao Super+N. Screenshot preko `grim`, night light preko screen shader-a, do not disturb preko `swaync`, podešavanja preko `gnome-control-center`, log out preko `hyprctl dispatch exit`. U GNOME-u je sve isto kao pre.
 - **Zvučnici + sub ostaju na zvučnicima:** "switch to headphones" je selio i izlaz bas filtera na slušalice, pa je posle i "Zvučnici + Subwoofer" svirao na slušalicama. Sada se taj izlaz nikad ne pomera, a "switch to speakers" bira "Zvučnici + Subwoofer".
 - **Pause dok muzika svira:** dok nešto svira, Jarvis je ignorisao sve bez "Jarvis", pa i "pause". Sada kontrola muzike i zvuka radi i bez imena.

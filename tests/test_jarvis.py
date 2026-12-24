@@ -125,6 +125,17 @@ class MicStartup(unittest.TestCase):
             self.assertEqual(m._open_retry(), "stream")
         self.assertEqual((len(calls), t.call_count), (3, 2))
 
+    def test_portaudio_down_does_not_crash(self):
+        """PipeWire pao baš pri paljenju: i _terminate i _initialize pucaju, a Jarvis mora da nastavi da pokušava."""
+        from unittest import mock
+        m = A.Mic.__new__(A.Mic)
+        err = A.sd.PortAudioError("PortAudio not initialized")
+        m._open = mock.Mock(side_effect=[err, err, "stream"])
+        with mock.patch.object(A.time, "sleep"), mock.patch.object(A.sd, "_terminate", side_effect=err), \
+                mock.patch.object(A.sd, "_initialize", side_effect=err) as init:
+            self.assertEqual(m._open_retry(), "stream")
+        self.assertEqual(init.call_count, 2)
+
 
 class Parser(unittest.TestCase):
     def check(self, text, func, args=None):

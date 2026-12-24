@@ -1549,8 +1549,16 @@ class Mic:
                     raise
                 print(f" [MIKROFON]: nije dostupan ({e}), pokušavam ponovo za 2 s...", flush=True)
                 time.sleep(2)
-                sd._terminate()
-                sd._initialize()
+                self._reinit()
+
+    @staticmethod
+    def _reinit():
+        """PortAudio ponovo čita uređaje. Dok zvučni server ne radi, oba poziva pucaju; sledeći pokušaj ih ponavlja."""
+        for step in (sd._terminate, sd._initialize):
+            try:
+                step()
+            except sd.PortAudioError:
+                pass
 
     def _open(self):
         return sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
@@ -1597,6 +1605,7 @@ class Mic:
             self.last_cb = time.time()  # sledeći pokušaj tek posle MIC_STALL_SEC
             print(f" [MIKROFON]: otvaranje nije uspelo ({e}), pokušaj #{self.failures}", flush=True)
             time.sleep(min(10, self.failures))
+            self._reinit()  # ako je PipeWire pao usred rada, stara veza je mrtva
 
     def calibrate(self, seconds: float = 0.6):
         need = max(1, int(seconds / CHUNK_SEC))
