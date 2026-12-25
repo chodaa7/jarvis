@@ -97,7 +97,7 @@ MIC_STALL_SEC = 3.0         # ako mikrofon ovoliko ne pošalje zvuk -> stream je
 # --- LLM (Ollama) ---
 OLLAMA_URL = "http://localhost:11434"
 LLM_MODEL = "jarvis-ai3"     # Qwen3 8B iz Modelfile.ai3 (rezerva: "jarvis-ai2" = Qwen2.5 7B iz Modelfile)
-LLM_KEEP_ALIVE = "1h"       # model ostaje u RAM-u sat vremena (nema ponovnog učitavanja)
+LLM_KEEP_ALIVE = "10m"      # posle ovoliko bez AI pitanja model oslobađa ~5 GB grafičke; povratak traje ~3.5 s
 LLM_HISTORY = 3              # malo istorije = manje "papagajisanja" prethodnih odgovora
 LLM_OPTIONS: dict = {}       # parametri su u Modelfile-u (temperature 0, num_ctx 2048)
 LLM_FILLER_SEC = 1.8         # ako LLM radi duže od ovoga, Jarvis kaže kratko "One moment" (0 = isključeno)

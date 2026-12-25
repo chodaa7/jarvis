@@ -81,6 +81,7 @@ bind = SUPER CTRL, J, exec, $HOME/jarvis/popravi_jarvis.sh
 |---|---|---|
 | `STT_MODEL`, `STT_BEAM` | `small.en`, 3 | Whisper model (izmereno na mom glasu kao najbolji odnos brzine i tačnosti) |
 | `EARLY_STT_SEC` | `0.2` | posle ovoliko tišine Whisper kreće unapred, dok se još čeka kraj rečenice |
+| `LLM_KEEP_ALIVE` | `10m` | posle ovoliko bez AI pitanja model oslobađa grafičku (~5 GB); prvo sledeće pitanje traje ~3,5 s duže |
 | `LLM_MODEL` | `jarvis-ai3` | rezerva: `jarvis-ai2` iz `Modelfile` |
 | `WAKE_WORD_REQUIRED` | `False` | `True` = uvek traži "Jarvis" |
 | `LLM_NEEDS_WAKE` | `True` | AI samo uz "Jarvis" |
@@ -163,6 +164,7 @@ U Hyprland-u autostart ide preko `exec-once = systemd-run --user --collect $HOME
 
 ## Izmene
 
+- **Manje zauzete grafičke:** AI model se izbacuje iz memorije posle 10 minuta bez pitanja, umesto posle sat vremena. Kvalitet odgovora je isti.
 - **Brži odgovor:** Whisper počinje da prepoznaje već u tišini na kraju rečenice, umesto tek posle nje. Ako nastaviš da pričaš, započeto se odbacuje i prepoznaje se cela rečenica.
 - **Aplikacija pre sajta:** ako je instalirana aplikacija istog imena, "open instagram" otvara nju, a "open instagram on firefox" i dalje sajt.
 - **Aplikacije ostaju otvorene:** ono što Jarvis otvori više se ne gasi kad se on restartuje (i na Ctrl+Win+J). Svaka aplikacija dobija svoj systemd scope.
