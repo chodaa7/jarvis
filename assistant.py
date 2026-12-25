@@ -87,6 +87,7 @@ STT_BEAM = 3                # 1 = najbrže, 3 = tačnije prepoznavanje (malo spo
 SAMPLE_RATE = 16000
 CHUNK_SEC = 0.03            # veličina jednog audio komada
 SILENCE_DURATION = 0.55     # koliko tišine = kraj rečenice (manje = brže, ali može da preseče spore rečenice)
+EARLY_STT_SEC = 0.2         # posle ovoliko tišine Whisper već kreće, dok još čekamo da li je rečenica gotova
 PRE_ROLL_SEC = 0.35         # koliko zvuka PRE početka govora čuvamo (da ne seče prvu reč)
 MAX_UTTERANCE_SEC = 12
 MIN_SPEECH_SEC = 0.2        # kraće od ovoga = klik/šum, ignoriši
@@ -1385,6 +1386,7 @@ def find_spotify_track_id(query: str) -> Optional[str]:
 
 _last_exact = [""]
 _pool = ThreadPoolExecutor(max_workers=4)
+_stt_pool = ThreadPoolExecutor(max_workers=1)
 
 
 def play_spotify_track(query: str) -> Optional[str]:
@@ -1727,7 +1729,9 @@ class Mic:
     def record_utterance(self) -> Optional[np.ndarray]:
         pre = deque(maxlen=max(1, int(PRE_ROLL_SEC / CHUNK_SEC)))
         buf, speaking, silence, voiced = [], False, 0, 0
+        self.early = job = None  # early = prepoznavanje započeto u tišini; važi samo ako posle nje nema više govora
         max_sil = int(SILENCE_DURATION / CHUNK_SEC)
+        early_sil = int(EARLY_STT_SEC / CHUNK_SEC)
         max_len = int(MAX_UTTERANCE_SEC / CHUNK_SEC)
 
         while True:
@@ -1758,8 +1762,13 @@ class Mic:
                 if rms > self.floor * 0.7:  # histereza - tiši krajevi reči se ne seku
                     voiced += 1
                     silence = 0
+                    self.early = None
                 else:
                     silence += 1
+                    # dok stari posao radi ne pravimo novi, da se ne gomilaju kod sporog govora
+                    if (silence == early_sil and voiced * CHUNK_SEC >= MIN_SPEECH_SEC
+                            and (job is None or job.done())):
+                        self.early = job = _stt_pool.submit(transcribe, np.concatenate(buf).astype(np.float32))
                 if silence >= max_sil or len(buf) >= max_len:
                     break
 
@@ -4930,7 +4939,7 @@ def main():
                 continue
 
             t0 = time.time()
-            user_text = transcribe(audio)
+            user_text = mic.early.result() if mic.early else transcribe(audio)
             t_stt = time.time() - t0
             if len(user_text) < 2:
                 continue

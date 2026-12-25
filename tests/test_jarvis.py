@@ -140,6 +140,36 @@ class MicStartup(unittest.TestCase):
         self.assertEqual(init.call_count, 2)
 
 
+class EarlyStt(unittest.TestCase):
+    def record(self, pattern):
+        """pattern: G = komad govora, . = komad tišine. Vraća (snimak, Mic, šta je Whisper dobio unapred)."""
+        from unittest import mock
+        m = A.Mic.__new__(A.Mic)
+        m.q, m.floor, m.ambient = A.queue.Queue(), 0.02, 0.008
+        n = int(A.SAMPLE_RATE * A.CHUNK_SEC)
+        for ch in pattern:
+            m.q.put(A.np.full(n, 0.3 if ch == "G" else 0.0, dtype=A.np.float32))
+        got = []
+        with mock.patch.object(A, "transcribe", side_effect=lambda a: got.append(len(a) // n) or f"tekst{len(got)}"):
+            audio = m.record_utterance()
+            text = m.early.result(timeout=5) if m.early else None
+            A._stt_pool.submit(int).result(timeout=5)
+        return len(audio) // n, text, got
+
+    def test_starts_during_silence(self):
+        total, text, got = self.record("G" * 20 + "." * 30)
+        self.assertEqual(text, "tekst1")
+        self.assertLess(got[0], total)
+
+    def test_pause_mid_sentence_is_not_used(self):
+        """Pauza usred rečenice: početak ne sme da se izvrši kao cela komanda."""
+        total, text, got = self.record("G" * 20 + "." * 10 + "G" * 20 + "." * 30)
+        self.assertGreater(total, 50)
+        self.assertNotEqual(text, "tekst1")
+        if text is not None:
+            self.assertGreaterEqual(got[-1], 50)
+
+
 class Parser(unittest.TestCase):
     def check(self, text, func, args=None):
         p = plan(text)
